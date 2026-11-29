@@ -189,11 +189,9 @@ On a phone's first visit to Home, a short spotlight tour points out the balance 
 
 ## Android home-screen widget
 
-Long-press the home screen → **Widgets** → **Ledgerly voice**. The widget shows this month's spending and income, and has three buttons:
-- **Hey Jarvis:** opens Jarvis already listening.
-- **− Expense** and **+ Income:** open the manual entry form.
+Long-press the home screen → **Widgets** → **Ledgerly** → **Hey Jarvis**. It's a single mic button: tapping it opens Jarvis already listening.
 
-Android widgets can't use the microphone themselves, so the mic button opens the app's voice sheet in one tap. The totals refresh whenever the app loads new data. The widget is built with `react-native-android-widget`: see `src/widget/`.
+For privacy the widget shows **no balances, amounts or names**, because anyone holding the phone can see the home screen, and the app keeps no copy of your totals for it. Android widgets can't use the microphone themselves, so the tap opens the app's voice sheet. See `src/widget/`.
 
 ## Installing the Android APK
 

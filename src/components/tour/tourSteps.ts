@@ -66,7 +66,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     title: 'You’re all set!',
     body:
       Platform.OS === 'android'
-        ? 'Tip: add the Ledgerly widget to your home screen (long-press the home screen → Widgets) to log expenses by voice in one tap.'
+        ? 'Tip: add the Hey Jarvis widget to your home screen (long-press the home screen → Widgets → Ledgerly) to log by voice in one tap.'
         : `Tip: say “Hey Siri, log an expense in ${env.appName}” to add one without opening the app.`,
   },
 ];

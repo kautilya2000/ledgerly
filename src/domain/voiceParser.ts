@@ -20,7 +20,14 @@ export type VoiceParseOutcome =
   | { ok: true; intent: ParsedVoiceIntent }
   | { ok: false; reason: 'empty' | 'no-amount'; partial: Partial<ParsedVoiceIntent> };
 
-const WAKE_RE = /^\s*(?:(?:hey|hi|ok(?:ay)?|yo)[\s,]+)?jarvis\b[\s,.!:-]*/i;
+// "Jarvis" as Telugu speech recognizers spell it (జార్విస్ / జార్వీస్), with హే/హాయ్ for "hey"/"hi".
+const TE_JARVIS = '(?:జార్విస్|జార్వీస్|జార్విజ్)';
+const TE_HEY = '(?:హే|హాయ్|ఓకే)';
+
+const WAKE_RE = new RegExp(
+  `^\\s*(?:(?:(?:hey|hi|ok(?:ay)?|yo)[\\s,]+)?jarvis\\b|(?:${TE_HEY}[\\s,]*)?${TE_JARVIS})[\\s,.!:-]*`,
+  'i',
+);
 
 /** Remove a leading "Hey Jarvis," from the utterance. */
 export function stripWakePhrase(text: string): string {
@@ -29,7 +36,9 @@ export function stripWakePhrase(text: string): string {
 
 /** Index just after the wake phrase if the text contains one anywhere, else -1. */
 export function findWakePhrase(text: string): number {
-  const m = /\b(?:hey|hi|ok(?:ay)?)[\s,]+jarvis\b[\s,.!:-]*/i.exec(text);
+  const m =
+    /\b(?:hey|hi|ok(?:ay)?)[\s,]+jarvis\b[\s,.!:-]*/i.exec(text) ??
+    new RegExp(`${TE_HEY}[\\s,]*${TE_JARVIS}[\\s,.!:-]*`).exec(text);
   return m ? m.index + m[0].length : -1;
 }
 

@@ -112,17 +112,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         widgets: [
           {
             name: 'VoiceLog',
-            label: `${APP_NAME} voice`,
-            description: 'Tap the mic to log an expense by voice',
-            minWidth: '250dp',
+            label: 'Hey Jarvis',
+            description: 'Tap to log an expense or income by voice',
+            minWidth: '110dp',
             minHeight: '110dp',
-            targetCellWidth: 4,
+            targetCellWidth: 2,
             targetCellHeight: 2,
             resizeMode: 'horizontal|vertical',
             widgetCategory: 'home_screen',
             previewImage: './assets/images/widget-preview.png',
-            // Android refreshes at most every 30 min; the app also pushes updates when totals change.
-            updatePeriodMillis: 1800000,
+            // Static design (no data), so Android never needs to refresh it on a timer.
+            updatePeriodMillis: 0,
           },
         ],
       },

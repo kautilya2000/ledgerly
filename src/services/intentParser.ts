@@ -5,10 +5,14 @@ import { CREDIT_CATEGORIES, DEBIT_CATEGORIES, getSystemCategory } from '@/consta
 import { categorySlugFromLabel } from '@/domain/categoryEngine';
 import { resolveMerchant } from '@/domain/merchants';
 import { parseVoiceCommand, stripWakePhrase, type VoiceParseOutcome } from '@/domain/voiceParser';
+import { getJarvisLanguage, type JarvisLanguageCode } from '@/constants/jarvisLanguages';
+import { containsTelugu, normalizeIndicDigits } from '@/domain/indic';
 import { env } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
 import type { ParsedVoiceIntent } from '@/types/domain';
 import { toDateString } from '@/utils/date';
+
+import { translateToEnglish } from './translate';
 
 const LLM_TIMEOUT_MS = 6000;
 
@@ -24,7 +28,16 @@ const llmIntentSchema = z.object({
 });
 
 export type ParseSource = 'llm' | 'offline';
-export type IntentParseResult = VoiceParseOutcome & { source: ParseSource };
+export type IntentParseResult =
+  | (VoiceParseOutcome & {
+      source: ParseSource;
+      /** English translation used for offline parsing of a non-English command. */
+      translation?: string | null;
+    })
+  | { ok: false; reason: 'translate-failed'; message: string; partial: Record<string, never>; source: ParseSource; translation?: null };
+
+/** Translated commands are confirmed before saving: machine translation can drift. */
+const TRANSLATED_MAX_CONFIDENCE = 0.8;
 
 // After the function is found missing or misconfigured, stop paying a round trip per command.
 let llmDisabledForSession = false;
@@ -94,25 +107,55 @@ function merge(llm: ParsedVoiceIntent, offline: VoiceParseOutcome, today: Date):
 }
 
 /**
- * Parse a spoken command: free LLM (via the parse-intent Edge Function) when
- * online and configured, the deterministic offline parser otherwise or on
- * any failure. Never throws.
+ * Parse a spoken command. English: free LLM (parse-intent Edge Function) when
+ * online and configured, the deterministic offline parser otherwise.
+ * Other languages (Telugu): the LLM understands them directly; without it the
+ * command is translated to English on-device (ML Kit) and parsed offline.
+ * Never throws.
  */
 export async function parseUtterance(
   transcript: string,
-  { today = new Date(), currency = 'USD' }: { today?: Date; currency?: string } = {},
+  { today = new Date(), currency = 'USD', language = 'en' }: { today?: Date; currency?: string; language?: JarvisLanguageCode } = {},
 ): Promise<IntentParseResult> {
-  const text = stripWakePhrase(transcript);
-  const offline = parseVoiceCommand(text, today);
-  if (offline.ok === false && offline.reason === 'empty') return { ...offline, source: 'offline' };
+  const text = stripWakePhrase(normalizeIndicDigits(transcript));
+  if (!text.trim()) return { ok: false, reason: 'empty', partial: {}, source: 'offline' };
+
+  // Recognizers in Telugu mode still return English for English words/sentences.
+  const translateFrom = containsTelugu(text) ? (getJarvisLanguage(language).translateFrom ?? 'te') : null;
+  const englishGuess = translateFrom ? null : parseVoiceCommand(text, today);
+  if (englishGuess && englishGuess.ok === false && englishGuess.reason === 'empty') return { ...englishGuess, source: 'offline' };
 
   if (env.llmProvider !== 'none' && !llmDisabledForSession && (await online())) {
     try {
       const llm = await callLlm(text, today, currency);
-      if (llm) return { ...merge(llm, offline, today), source: 'llm' };
+      if (llm) {
+        // Amount sanity check against the transcript only works for English text.
+        const guard = englishGuess ?? { ok: false as const, reason: 'no-amount' as const, partial: {} };
+        return { ...merge(llm, guard, today), source: 'llm' };
+      }
     } catch {
-      // Timeout or network error: fall through to the offline result.
+      // Timeout or network error: fall through to the offline path.
     }
   }
-  return { ...offline, source: 'offline' };
+
+  if (!translateFrom) return { ...englishGuess!, source: 'offline' };
+
+  let translation: string;
+  try {
+    translation = await translateToEnglish(text, translateFrom);
+  } catch (error) {
+    return {
+      ok: false,
+      reason: 'translate-failed',
+      message: error instanceof Error ? error.message : 'Couldn’t translate that.',
+      partial: {},
+      source: 'offline',
+      translation: null,
+    };
+  }
+  const parsed = parseVoiceCommand(translation, today);
+  if (parsed.ok) {
+    parsed.intent.confidence = Math.min(parsed.intent.confidence, TRANSLATED_MAX_CONFIDENCE);
+  }
+  return { ...parsed, source: 'offline', translation };
 }

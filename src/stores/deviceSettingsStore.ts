@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import type { JarvisLanguageCode } from '@/constants/jarvisLanguages';
+
 /**
  * Settings that belong to this phone rather than the account: they depend on
  * the device's biometric hardware and microphone permission.
@@ -12,6 +14,8 @@ interface DeviceSettingsState {
   relockAfterSeconds: number;
   /** Hands-free "Hey Jarvis" listening while the app is open. */
   wakeWordEnabled: boolean;
+  /** Language Jarvis listens in (English or Telugu). */
+  jarvisLanguage: JarvisLanguageCode;
   /** Runtime only: the biometric lock screen is showing (nothing may listen or render data). */
   appLocked: boolean;
   hydrated: boolean;
@@ -19,6 +23,7 @@ interface DeviceSettingsState {
   setBiometricLockEnabled: (enabled: boolean) => void;
   setRelockAfterSeconds: (seconds: number) => void;
   setWakeWordEnabled: (enabled: boolean) => void;
+  setJarvisLanguage: (language: JarvisLanguageCode) => void;
   setAppLocked: (locked: boolean) => void;
   resetForSignOut: () => void;
 }
@@ -36,12 +41,14 @@ export const useDeviceSettingsStore = create<DeviceSettingsState>()(
       biometricLockEnabled: false,
       relockAfterSeconds: 60,
       wakeWordEnabled: false,
+      jarvisLanguage: 'en',
       appLocked: false,
       hydrated: false,
 
       setBiometricLockEnabled: (biometricLockEnabled) => set({ biometricLockEnabled }),
       setRelockAfterSeconds: (relockAfterSeconds) => set({ relockAfterSeconds }),
       setWakeWordEnabled: (wakeWordEnabled) => set({ wakeWordEnabled }),
+      setJarvisLanguage: (jarvisLanguage) => set({ jarvisLanguage }),
       setAppLocked: (appLocked) => set({ appLocked }),
       // A different person may sign in next on this device.
       resetForSignOut: () => set({ biometricLockEnabled: false, wakeWordEnabled: false }),
@@ -49,7 +56,12 @@ export const useDeviceSettingsStore = create<DeviceSettingsState>()(
     {
       name: 'ledgerly.device-settings',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ biometricLockEnabled, relockAfterSeconds, wakeWordEnabled }) => ({ biometricLockEnabled, relockAfterSeconds, wakeWordEnabled }),
+      partialize: ({ biometricLockEnabled, relockAfterSeconds, wakeWordEnabled, jarvisLanguage }) => ({
+        biometricLockEnabled,
+        relockAfterSeconds,
+        wakeWordEnabled,
+        jarvisLanguage,
+      }),
       onRehydrateStorage: () => () => {
         useDeviceSettingsStore.setState({ hydrated: true });
       },

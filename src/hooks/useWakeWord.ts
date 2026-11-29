@@ -13,6 +13,7 @@ import {
   releaseRecognizer,
   startRecognition,
 } from '@/services/speech';
+import { getJarvisLanguage } from '@/constants/jarvisLanguages';
 import { useDeviceSettingsStore } from '@/stores/deviceSettingsStore';
 import { toast } from '@/stores/toastStore';
 
@@ -70,7 +71,7 @@ export function useWakeWord(): { listening: boolean } {
     claimRecognizer(OWNER);
     pendingCommand.current = null;
     try {
-      startRecognition({ continuous: true });
+      startRecognition({ continuous: true, locale: getJarvisLanguage(useDeviceSettingsStore.getState().jarvisLanguage).speechLocale });
     } catch {
       releaseRecognizer(OWNER);
     }

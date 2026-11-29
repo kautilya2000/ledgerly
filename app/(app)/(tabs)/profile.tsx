@@ -23,6 +23,9 @@ import { Alert, Platform, Share, View } from 'react-native';
 import { MemberStack } from '@/components/household/MemberStack';
 import { Avatar, Card, InlineMessage, ListRow, Screen, SegmentedControl, Text } from '@/components/ui';
 import { flagEmoji, getCountry } from '@/constants/countries';
+import { JARVIS_LANGUAGES, type JarvisLanguageCode } from '@/constants/jarvisLanguages';
+import { prepareTranslation } from '@/services/translate';
+import { toast } from '@/stores/toastStore';
 import { getCurrency } from '@/constants/currencies';
 import { useTourStore } from '@/stores/tourStore';
 import { env } from '@/lib/env';
@@ -62,6 +65,9 @@ export default function ProfileScreen() {
   const relockAfter = useDeviceSettingsStore((s) => s.relockAfterSeconds);
   const setRelockAfter = useDeviceSettingsStore((s) => s.setRelockAfterSeconds);
   const [biometrics, setBiometrics] = useState<BiometricSupport | null>(null);
+  const jarvisLanguage = useDeviceSettingsStore((s) => s.jarvisLanguage);
+  const setJarvisLanguage = useDeviceSettingsStore((s) => s.setJarvisLanguage);
+  const [preparingLanguage, setPreparingLanguage] = useState(false);
   const wakeWordEnabled = useDeviceSettingsStore((s) => s.wakeWordEnabled);
   const setWakeWordEnabled = useDeviceSettingsStore((s) => s.setWakeWordEnabled);
 
@@ -104,6 +110,19 @@ export default function ProfileScreen() {
     }
     if (await ensureSpeechPermissions()) setWakeWordEnabled(true);
     else Alert.alert('Permission needed', 'Allow microphone and speech recognition in Settings to use hands-free Jarvis.');
+  };
+
+  const changeJarvisLanguage = async (code: JarvisLanguageCode) => {
+    setJarvisLanguage(code);
+    const lang = JARVIS_LANGUAGES.find((l) => l.code === code);
+    if (!lang?.translateFrom || Platform.OS === 'web') return;
+    // Fetch the on-device translation model now so the first command is instant.
+    setPreparingLanguage(true);
+    toast.show({ message: `Downloading the ${lang.englishName} language pack (one time)…` });
+    const ok = await prepareTranslation(lang.translateFrom);
+    setPreparingLanguage(false);
+    if (ok) toast.success(`${lang.englishName} is ready. Jarvis will listen in ${lang.englishName}.`);
+    else toast.error(`Couldn’t download the ${lang.englishName} pack. It will retry on your first command (needs internet).`);
   };
 
   const confirmSignOut = () => {
@@ -192,6 +211,22 @@ export default function ProfileScreen() {
         <View>
           <SectionTitle>Jarvis voice assistant</SectionTitle>
           <Card padding="none">
+            <View style={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.divider }}>
+              <Text variant="callout">Jarvis language</Text>
+              <Text variant="caption" color="textSecondary">
+                {jarvisLanguage === 'en'
+                  ? 'Jarvis listens in English.'
+                  : preparingLanguage
+                    ? 'Downloading the language pack…'
+                    : 'Speak in Telugu. Commands are translated to English on your phone, and Jarvis confirms before saving.'}
+              </Text>
+              <SegmentedControl<JarvisLanguageCode>
+                accessibilityLabel="Jarvis language"
+                value={jarvisLanguage}
+                onChange={(code) => void changeJarvisLanguage(code)}
+                segments={JARVIS_LANGUAGES.map((l) => ({ value: l.code, label: l.code === 'en' ? l.label : `${l.label} · ${l.englishName}` }))}
+              />
+            </View>
             <ListRow
               title="Hands-free “Hey Jarvis”"
               subtitle="Listens for the wake phrase while the app is open on a main tab. Your speech is transcribed by the phone’s recognizer; audio isn’t recorded or stored."

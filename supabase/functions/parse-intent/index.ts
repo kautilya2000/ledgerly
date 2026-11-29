@@ -54,7 +54,8 @@ function systemPrompt(body: RequestBody, categories: string[]): string {
     `- paymentMethod: one of ${PAYMENT_METHODS.join(', ')} if mentioned, else null.`,
     '- notes: short extra detail worth keeping, else null.',
     '- confidence: 0-1, how sure you are the fields match what was said. Lower it if anything was ambiguous or missing.',
-    'Ignore a leading wake phrase like "Hey Jarvis".',
+    'The command may be in English, Telugu, Hindi or a mix of languages (e.g. Telugu with English words). Understand it in any language, but write every output field in English: merchant names in their usual English spelling (e.g. "సామ్స్ క్లబ్" → "Sam\'s Club"), notes translated to English.',
+    'Ignore a leading wake phrase like "Hey Jarvis" or "హే జార్విస్".',
   ].join('\n');
 }
 

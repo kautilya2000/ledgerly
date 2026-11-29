@@ -2,7 +2,7 @@ import { BlurView } from 'expo-blur';
 import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Keyboard, Mic, PencilLine, RotateCcw, Send, Sparkles, Undo2, X } from 'lucide-react-native';
+import { Keyboard, Languages, Mic, PencilLine, RotateCcw, Send, Sparkles, Undo2, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
@@ -14,6 +14,7 @@ import { VoiceWaveform } from '@/components/voice/VoiceWaveform';
 import { Button, InlineMessage, Money, Text, TextField } from '@/components/ui';
 import { VOICE_AUTO_SAVE_CONFIDENCE } from '@/constants/config';
 import { DEFAULT_CURRENCY } from '@/constants/currencies';
+import { getJarvisLanguage, JARVIS_LANGUAGES } from '@/constants/jarvisLanguages';
 import { categorySlugFromLabel } from '@/domain/categoryEngine';
 import { resolveMerchant } from '@/domain/merchants';
 import { confirmReply, loggedReply, NO_AMOUNT_REPLY, NOT_HEARD_REPLY } from '@/domain/voiceReplies';
@@ -21,7 +22,10 @@ import { useLedgerScope } from '@/hooks/useLedgerScope';
 import { useVoiceCapture } from '@/hooks/useVoiceCapture';
 import { toAppError } from '@/services/errors';
 import { parseUtterance, type ParseSource } from '@/services/intentParser';
+import { isTranslationReady } from '@/services/translate';
+import { containsTelugu } from '@/domain/indic';
 import { say, stopSpeaking } from '@/services/speech';
+import { useDeviceSettingsStore } from '@/stores/deviceSettingsStore';
 import { useActiveHousehold } from '@/stores/householdStore';
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { useSessionStore } from '@/stores/sessionStore';
@@ -78,6 +82,12 @@ export default function JarvisScreen() {
   const [saved, setSaved] = useState<Transaction | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
+  const [translation, setTranslation] = useState<string | null>(null);
+  /** Shown under "Understanding…" during the one-time language-pack download. */
+  const [thinkingNote, setThinkingNote] = useState<string | null>(null);
+  const languageCode = useDeviceSettingsStore((s) => s.jarvisLanguage);
+  const setLanguageCode = useDeviceSettingsStore((s) => s.setJarvisLanguage);
+  const language = getJarvisLanguage(languageCode);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clientRef = useRef(params.invocationId ?? Crypto.randomUUID());
   const share = isFamily && Boolean(household);
@@ -121,13 +131,23 @@ export default function JarvisScreen() {
       setHeard(text);
       setMessage(null);
       setPhase('thinking');
-      const result = await parseUtterance(text, { currency });
+      setTranslation(null);
+      setThinkingNote(
+        containsTelugu(text) && !(await isTranslationReady('te'))
+          ? 'Downloading the Telugu language pack (one time, about 30 MB)… this can take a minute.'
+          : null,
+      );
+      const result = await parseUtterance(text, { currency, language: language.code });
+      setThinkingNote(null);
       setSource(result.source);
+      setTranslation(result.translation ?? null);
       if (!result.ok) {
         setIntent(null);
-        setMessage(result.reason === 'empty' ? NOT_HEARD_REPLY : NO_AMOUNT_REPLY);
+        const reply =
+          result.reason === 'translate-failed' ? result.message : result.reason === 'empty' ? NOT_HEARD_REPLY : NO_AMOUNT_REPLY;
+        setMessage(reply);
         setPhase('error');
-        say(result.reason === 'empty' ? NOT_HEARD_REPLY : NO_AMOUNT_REPLY);
+        say(result.reason === 'translate-failed' ? 'Sorry, I couldn’t translate that.' : reply);
         return;
       }
       setIntent(result.intent);
@@ -139,7 +159,7 @@ export default function JarvisScreen() {
         say(confirmReply(result.intent, currency));
       }
     },
-    [currency, save],
+    [currency, save, language.code],
   );
 
   const capture = useVoiceCapture((text) => void handleTranscript(text));
@@ -149,7 +169,7 @@ export default function JarvisScreen() {
     if (params.utterance) void handleTranscript(params.utterance);
     else {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
-      void capture.start();
+      void capture.start({ locale: language.speechLocale });
     }
     return () => {
       if (closeTimer.current) clearTimeout(closeTimer.current);
@@ -177,7 +197,7 @@ export default function JarvisScreen() {
     setHeard('');
     setMessage(null);
     setPhase('listening');
-    void capture.start();
+    void capture.start({ locale: language.speechLocale });
   };
 
   const typeInstead = () => {
@@ -271,6 +291,37 @@ export default function JarvisScreen() {
               <Text variant="overline" color="accent" style={{ flex: 1 }}>
                 Jarvis
               </Text>
+              <Pressable
+                onPress={() => {
+                  const next = JARVIS_LANGUAGES[(JARVIS_LANGUAGES.findIndex((l) => l.code === language.code) + 1) % JARVIS_LANGUAGES.length]!;
+                  setLanguageCode(next.code);
+                  if (phase === 'listening' || phase === 'error') {
+                    capture.cancel();
+                    setHeard('');
+                    setMessage(null);
+                    setPhase('listening');
+                    void capture.start({ locale: next.speechLocale });
+                  }
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`Language: ${language.englishName}. Tap to switch.`}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: 4,
+                  borderRadius: radii.pill,
+                  backgroundColor: colors.accentMuted,
+                  marginRight: spacing.sm,
+                }}
+              >
+                <Languages size={14} color={colors.accent} />
+                <Text variant="caption" color="accent" style={{ fontWeight: '600' }}>
+                  {language.label}
+                </Text>
+              </Pressable>
               <Pressable onPress={close} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
                 <X size={20} color={colors.textSecondary} />
               </Pressable>
@@ -284,10 +335,17 @@ export default function JarvisScreen() {
               <View style={{ gap: spacing.md }}>
                 <VoiceWaveform level={capture.level} active={listening} />
                 <Text variant="body" color={capture.transcript || heard ? 'textPrimary' : 'textTertiary'} style={{ minHeight: 44 }} accessibilityLiveRegion="polite">
-                  {capture.transcript || heard || (phase === 'listening' ? `Try ${EXAMPLES[Math.floor(Date.now() / 4000) % EXAMPLES.length]}` : '')}
+                  {capture.transcript || heard || (phase === 'listening' ? `Try ${language.code === 'en' ? EXAMPLES[Math.floor(Date.now() / 4000) % EXAMPLES.length] : language.example}` : '')}
                 </Text>
                 {phase === 'thinking' ? (
-                  <ActivityIndicator color={colors.accent} />
+                  <View style={{ gap: spacing.sm, alignItems: 'center' }}>
+                    <ActivityIndicator color={colors.accent} />
+                    {thinkingNote ? (
+                      <Text variant="caption" color="textSecondary" align="center">
+                        {thinkingNote}
+                      </Text>
+                    ) : null}
+                  </View>
                 ) : (
                   <View style={{ flexDirection: 'row', gap: spacing.md }}>
                     <Button label="Type instead" variant="secondary" size="md" icon={<Keyboard size={18} color={colors.textPrimary} />} onPress={typeInstead} style={{ flex: 1 }} />
@@ -347,8 +405,8 @@ export default function JarvisScreen() {
                   <Money amount={intent.amount} currency={saved?.currency ?? currency} type={intent.type} size="title" />
                 </View>
                 {heard ? (
-                  <Text variant="caption" color="textTertiary" numberOfLines={2}>
-                    “{heard}” · {source === 'llm' ? 'AI parsed' : 'parsed on device'}
+                  <Text variant="caption" color="textTertiary" numberOfLines={3}>
+                    “{heard}”{translation ? ` → “${translation}”` : ''} · {source === 'llm' ? 'AI parsed' : translation ? 'translated on device' : 'parsed on device'}
                   </Text>
                 ) : null}
 
@@ -382,7 +440,7 @@ export default function JarvisScreen() {
                 {message ? <InlineMessage tone="error" message={message} /> : null}
                 {heard ? (
                   <Text variant="caption" color="textTertiary">
-                    Heard: “{heard}”
+                    Heard: “{heard}”{translation ? ` → “${translation}”` : ''}
                   </Text>
                 ) : null}
                 <View style={{ flexDirection: 'row', gap: spacing.md }}>

@@ -2,6 +2,7 @@ import { useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useSharedValue } from 'react-native-reanimated';
 
+import { applyResult, EMPTY_TRANSCRIPT, fullTranscript, type TranscriptState } from '@/domain/transcript';
 import {
   abortRecognition,
   claimRecognizer,
@@ -32,9 +33,18 @@ const FRIENDLY: Record<string, string> = {
   'speech-timeout': 'I didn’t hear anything.',
 };
 
+/** Stop after this much quiet once something has been said. */
+const SILENCE_MS = 2500;
+/** Give up if nothing at all is said for this long. */
+const NO_SPEECH_MS = 9000;
+/** Hard cap on one command. */
+const MAX_MS = 30000;
+
 /**
- * One-shot voice capture for the Jarvis modal: live interim transcript, a
- * smoothed 0–1 mic level for the waveform, and the final transcript.
+ * Voice capture for the Jarvis modal: listens continuously so people can
+ * pause mid-sentence, joins the phrases, and finishes after a natural pause
+ * (or when "Done" is tapped). Exposes a live transcript and a smoothed 0–1
+ * mic level for the waveform.
  */
 export function useVoiceCapture(onFinal: (transcript: string) => void) {
   const id = useId();
@@ -43,6 +53,9 @@ export function useVoiceCapture(onFinal: (transcript: string) => void) {
   const [error, setError] = useState<CaptureError | null>(null);
   const level = useSharedValue(0);
   const finalRef = useRef('');
+  const stateRef = useRef<TranscriptState>(EMPTY_TRANSCRIPT);
+  const silenceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const maxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const deliveredRef = useRef(false);
   // Events from a previous (aborted) session can arrive after we claim the
   // recognizer; only trust events once our own 'start' has fired.
@@ -50,7 +63,26 @@ export function useVoiceCapture(onFinal: (transcript: string) => void) {
   const onFinalRef = useRef(onFinal);
   onFinalRef.current = onFinal;
 
+  const clearTimers = useCallback(() => {
+    if (silenceTimer.current) clearTimeout(silenceTimer.current);
+    if (maxTimer.current) clearTimeout(maxTimer.current);
+    silenceTimer.current = null;
+    maxTimer.current = null;
+  }, []);
+
+  /** (Re)arm the end-of-speech timer; stopping makes the recognizer emit 'end'. */
+  const armSilenceTimer = useCallback(
+    (ms: number) => {
+      if (silenceTimer.current) clearTimeout(silenceTimer.current);
+      silenceTimer.current = setTimeout(() => {
+        if (ownsRecognizer(id)) stopRecognition();
+      }, ms);
+    },
+    [id],
+  );
+
   const deliver = useCallback(() => {
+    clearTimers();
     if (deliveredRef.current) return;
     const text = finalRef.current.trim();
     deliveredRef.current = true;
@@ -61,12 +93,14 @@ export function useVoiceCapture(onFinal: (transcript: string) => void) {
       setStatus('error');
       setError({ code: 'no-speech', message: FRIENDLY['no-speech']! });
     }
-  }, []);
+  }, [clearTimers]);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async ({ locale }: { locale?: string | null } = {}) => {
+    clearTimers();
     setError(null);
     setTranscript('');
     finalRef.current = '';
+    stateRef.current = EMPTY_TRANSCRIPT;
     deliveredRef.current = false;
     startedRef.current = false;
     if (!isSpeechRecognitionAvailable()) {
@@ -82,13 +116,13 @@ export function useVoiceCapture(onFinal: (transcript: string) => void) {
     }
     claimRecognizer(id);
     try {
-      startRecognition({ continuous: false });
+      startRecognition({ continuous: true, locale });
     } catch (e) {
       releaseRecognizer(id);
       setStatus('error');
       setError({ code: 'unknown', message: e instanceof Error ? e.message : 'Couldn’t start listening.' });
     }
-  }, [id]);
+  }, [id, clearTimers]);
 
   /** Stop listening and use what was heard so far. */
   const finish = useCallback(() => {
@@ -96,34 +130,40 @@ export function useVoiceCapture(onFinal: (transcript: string) => void) {
   }, [id]);
 
   const cancel = useCallback(() => {
+    clearTimers();
     if (ownsRecognizer(id)) abortRecognition();
     releaseRecognizer(id);
     deliveredRef.current = true;
     setStatus('idle');
-  }, [id]);
+  }, [id, clearTimers]);
 
   useEffect(
     () => () => {
+      clearTimers();
       if (ownsRecognizer(id)) abortRecognition();
       releaseRecognizer(id);
     },
-    [id],
+    [id, clearTimers],
   );
 
   useSpeechRecognitionEvent('start', () => {
     if (!ownsRecognizer(id)) return;
     startedRef.current = true;
     setStatus('listening');
+    armSilenceTimer(NO_SPEECH_MS);
+    maxTimer.current = setTimeout(() => {
+      if (ownsRecognizer(id)) stopRecognition();
+    }, MAX_MS);
   });
 
   useSpeechRecognitionEvent('result', (event) => {
     if (!ownsRecognizer(id) || !startedRef.current) return;
-    const text = event.results[0]?.transcript ?? '';
+    stateRef.current = applyResult(stateRef.current, event.results[0]?.transcript ?? '', event.isFinal);
+    const text = fullTranscript(stateRef.current);
     setTranscript(text);
     finalRef.current = text;
-    if (event.isFinal) {
-      stopRecognition();
-    }
+    // Keep listening through short pauses; finish after a longer one.
+    if (text) armSilenceTimer(SILENCE_MS);
   });
 
   useSpeechRecognitionEvent('volumechange', (event) => {
