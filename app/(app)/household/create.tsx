@@ -1,11 +1,11 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Home } from 'lucide-react-native';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 
-import { Button, InlineMessage, Screen, Text, TextField } from '@/components/ui';
-import { getCurrency } from '@/constants/currencies';
+import { Button, Chip, InlineMessage, Screen, Text, TextField } from '@/components/ui';
+import { CURRENCIES, getCurrency } from '@/constants/currencies';
 import { useAsyncAction } from '@/hooks/useAsyncAction';
 import { useHouseholdStore } from '@/stores/householdStore';
 import { displayNameOf, useSessionStore } from '@/stores/sessionStore';
@@ -18,7 +18,13 @@ export default function CreateHouseholdScreen() {
   const createHousehold = useHouseholdStore((s) => s.create);
   const lastName = displayNameOf(profile, user).trim().split(/\s+/).slice(-1)[0];
   const [name, setName] = useState(lastName && lastName.length > 1 ? `The ${lastName} Family` : 'Our Family');
-  const currency = getCurrency(profile?.currency);
+  const [currencyCode, setCurrencyCode] = useState(profile?.currency ?? 'USD');
+  const currency = getCurrency(currencyCode);
+  // Your own currency first, then the most common family pairings.
+  const options = useMemo(() => {
+    const preferred = [profile?.currency ?? 'USD', 'USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD'];
+    return [...new Set([...preferred, ...CURRENCIES.map((c) => c.code)])];
+  }, [profile?.currency]);
 
   const create = useAsyncAction(async () => {
     await createHousehold(name, currency.code);
@@ -44,8 +50,21 @@ export default function CreateHouseholdScreen() {
           returnKeyType="done"
           onSubmitEditing={() => void create.run()}
           leading={<Home size={18} color={colors.textTertiary} />}
-          hint={`Statements will use ${currency.code} (${currency.symbol}).`}
         />
+        <View style={{ gap: spacing.sm }}>
+          <Text variant="subhead" color="textSecondary">
+            Household currency
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+            {options.map((code) => (
+              <Chip key={code} label={code} selected={code === currencyCode} onPress={() => setCurrencyCode(code)} />
+            ))}
+          </ScrollView>
+          <Text variant="caption" color="textTertiary">
+            Family totals and statements are shown in {currency.name}. Members in other countries keep logging in their own currency;
+            shared entries are converted at the European Central Bank rate for their date. This can’t be changed later.
+          </Text>
+        </View>
         <Button label="Create household" onPress={() => void create.run()} loading={create.loading} disabled={!name.trim()} fullWidth />
       </View>
     </Screen>

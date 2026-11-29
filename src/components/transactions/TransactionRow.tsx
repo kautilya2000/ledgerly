@@ -6,9 +6,11 @@ import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import { CategoryIconEngine } from '@/components/category/CategoryIconEngine';
+import { needsConversionHint } from '@/domain/currency';
 import { Money, Text } from '@/components/ui';
 import { spacing, useTheme } from '@/theme';
 import type { Transaction } from '@/types/domain';
+import { formatMoney } from '@/utils/currency';
 import { formatRelativeDay } from '@/utils/date';
 
 const ACTION_WIDTH = 76;
@@ -63,6 +65,8 @@ export interface TransactionRowProps {
   showAuthor?: boolean;
   showDate?: boolean;
   isLast?: boolean;
+  /** Family view: the household currency. Rows in another currency show their converted value. */
+  scopeCurrency?: string | null;
 }
 
 /** Ledger row with logo/category icon; swipe left to edit or delete. */
@@ -74,6 +78,7 @@ export const TransactionRow = memo(function TransactionRow({
   showAuthor = false,
   showDate = true,
   isLast = false,
+  scopeCurrency = null,
 }: TransactionRowProps) {
   const { colors } = useTheme();
   const swipeRef = useRef<SwipeableMethods>(null);
@@ -121,7 +126,14 @@ export const TransactionRow = memo(function TransactionRow({
           </Text>
         </View>
       </View>
-      <Money amount={tx.amount} currency={tx.currency} type={tx.type} />
+      <View style={{ alignItems: 'flex-end', gap: 2 }}>
+        <Money amount={tx.amount} currency={tx.currency} type={tx.type} />
+        {scopeCurrency && needsConversionHint(tx, scopeCurrency) ? (
+          <Text variant="captionMoney" color="textTertiary" accessibilityLabel={`About ${formatMoney(tx.household_amount ?? 0, { currency: scopeCurrency })} in household currency`}>
+            ≈ {formatMoney(tx.household_amount ?? 0, { currency: scopeCurrency })}
+          </Text>
+        ) : null}
+      </View>
     </Pressable>
   );
 

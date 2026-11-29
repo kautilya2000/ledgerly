@@ -15,6 +15,7 @@ import { PAYMENT_METHODS } from '@/constants/config';
 import { DEFAULT_CURRENCY } from '@/constants/currencies';
 import { categorySlugFromLabel, inferCategorySlug } from '@/domain/categoryEngine';
 import { resolveMerchant, suggestMerchants } from '@/domain/merchants';
+import { useFxPreview } from '@/hooks/useFxPreview';
 import { useLedgerScope } from '@/hooks/useLedgerScope';
 import { toAppError } from '@/services/errors';
 import { getTransaction, recentCounterparties } from '@/services/transactions';
@@ -86,7 +87,15 @@ export default function TransactionEditorScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const readOnly = Boolean(existing && existing.user_id !== userId);
-  const currency = existing?.currency ?? (share && household ? household.currency : profileCurrency);
+  // Entries are recorded in the author's own (country) currency; shared ones are
+  // also converted to the household currency when saved.
+  const currency = existing?.currency ?? profileCurrency;
+  const conversion = useFxPreview({
+    from: currency,
+    to: share && household ? household.currency : null,
+    date,
+    amount: parseAmount(amountText),
+  });
   const via = existing?.created_via ?? (params.via === 'voice' ? 'voice' : 'manual');
 
   useEffect(() => {
@@ -179,7 +188,7 @@ export default function TransactionEditorScreen() {
           voiceTranscript: params.transcript ?? null,
           parseConfidence: params.confidence ? Number(params.confidence) : null,
         },
-        { householdId: household?.id ?? null, currency, editingId: editingId ?? undefined },
+        { household: household ? { id: household.id, currency: household.currency } : null, currency, editingId: editingId ?? undefined },
       );
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       const label = saved.type === 'debit' ? (saved.merchant ? ` at ${saved.merchant}` : '') : saved.source ? ` from ${saved.source}` : '';
@@ -351,7 +360,13 @@ export default function TransactionEditorScreen() {
           <View style={{ borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
             <ListRow
               title={`Share with ${household.name}`}
-              subtitle={share ? 'Visible in the Family view and household statement.' : 'Only you can see this entry.'}
+              subtitle={
+                share
+                  ? conversion
+                    ? `Counts as ${conversion} in ${household.name}’s totals (ECB rate for this date).`
+                    : 'Visible in the Family view and household statement.'
+                  : 'Only you can see this entry.'
+              }
               switchValue={share}
               onSwitchChange={setShare}
               isLast

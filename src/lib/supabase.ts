@@ -7,26 +7,45 @@ import type { Database } from '@/types/database';
 
 import { env } from './env';
 import { secureStorage } from './secureStorage';
+import { buildTimeConfig, type SupabaseConfig } from './supabaseConfig';
 
-// When env is missing we still build a client (pointing nowhere) so imports
-// don't crash; the root layout shows a setup screen via missingRequiredEnv().
-const url = env.supabaseUrl ?? 'http://localhost:54321';
-const anonKey = env.supabaseAnonKey ?? 'missing-anon-key';
+function makeClient(url: string, anonKey: string): SupabaseClient<Database> {
+  return createClient<Database>(url, anonKey, {
+    auth: {
+      storage: secureStorage,
+      autoRefreshToken: true,
+      persistSession: true,
+      // Native apps receive OAuth/magic-link results via deep links, not the URL bar.
+      detectSessionInUrl: Platform.OS === 'web',
+      flowType: 'pkce',
+      lock: processLock,
+    },
+    global: {
+      headers: { 'x-client-info': `${env.appName.toLowerCase()}-mobile` },
+    },
+  });
+}
 
-export const supabase: SupabaseClient<Database> = createClient<Database>(url, anonKey, {
-  auth: {
-    storage: secureStorage,
-    autoRefreshToken: true,
-    persistSession: true,
-    // Native apps receive OAuth/magic-link results via deep links, not the URL bar.
-    detectSessionInUrl: Platform.OS === 'web',
-    flowType: 'pkce',
-    lock: processLock,
-  },
-  global: {
-    headers: { 'x-client-info': `${env.appName.toLowerCase()}-mobile` },
-  },
-});
+const initial = buildTimeConfig();
+let activeConfig: SupabaseConfig | null = initial;
+
+/**
+ * The app's Supabase client. It's a live binding: when the project is
+ * configured at runtime (setup screen / setup link) it's replaced before any
+ * screen that uses it renders. Until then it points nowhere.
+ */
+// eslint-disable-next-line import/no-mutable-exports
+export let supabase: SupabaseClient<Database> = makeClient(initial?.url ?? 'http://localhost:54321', initial?.anonKey ?? 'not-configured');
+
+export function configureSupabase(config: SupabaseConfig): void {
+  if (activeConfig?.url === config.url && activeConfig.anonKey === config.anonKey) return;
+  supabase = makeClient(config.url, config.anonKey);
+  activeConfig = config;
+}
+
+export function currentSupabaseConfig(): SupabaseConfig | null {
+  return activeConfig;
+}
 
 /**
  * Refresh tokens only while the app is foregrounded (Supabase's recommended
@@ -34,6 +53,7 @@ export const supabase: SupabaseClient<Database> = createClient<Database>(url, an
  */
 if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (state) => {
+    if (!activeConfig) return;
     if (state === 'active') supabase.auth.startAutoRefresh();
     else supabase.auth.stopAutoRefresh();
   });

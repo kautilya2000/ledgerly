@@ -2,11 +2,24 @@ import { getCurrency } from '@/constants/currencies';
 
 const formatterCache = new Map<string, Intl.NumberFormat>();
 
+/**
+ * Locale of the signed-in user's country ("en-US", "de-DE"). Every amount is
+ * formatted the way *they* read numbers, whatever its currency: a US user sees
+ * "€1,234.56", a German user sees "1.234,56 €".
+ */
+let displayLocale: string | null = null;
+
+export function setDisplayLocale(locale: string | null): void {
+  if (locale === displayLocale) return;
+  displayLocale = locale;
+  formatterCache.clear();
+}
+
 function formatter(currency: string, compact: boolean, signDisplay: 'auto' | 'always' | 'never'): Intl.NumberFormat {
   const key = `${currency}|${compact}|${signDisplay}`;
   let f = formatterCache.get(key);
   if (!f) {
-    const { locale } = getCurrency(currency);
+    const locale = displayLocale ?? getCurrency(currency).locale;
     f = new Intl.NumberFormat(locale, {
       style: 'currency',
       currency,

@@ -13,6 +13,7 @@ import { completeAppIntent } from '@/components/voice/AppIntentHandler';
 import { VoiceWaveform } from '@/components/voice/VoiceWaveform';
 import { Button, InlineMessage, Money, Text, TextField } from '@/components/ui';
 import { VOICE_AUTO_SAVE_CONFIDENCE } from '@/constants/config';
+import { DEFAULT_CURRENCY } from '@/constants/currencies';
 import { categorySlugFromLabel } from '@/domain/categoryEngine';
 import { resolveMerchant } from '@/domain/merchants';
 import { confirmReply, loggedReply, NO_AMOUNT_REPLY, NOT_HEARD_REPLY } from '@/domain/voiceReplies';
@@ -23,6 +24,7 @@ import { parseUtterance, type ParseSource } from '@/services/intentParser';
 import { say, stopSpeaking } from '@/services/speech';
 import { useActiveHousehold } from '@/stores/householdStore';
 import { useLedgerStore } from '@/stores/ledgerStore';
+import { useSessionStore } from '@/stores/sessionStore';
 import { radii, spacing, useTheme } from '@/theme';
 import type { ParsedVoiceIntent, Transaction, TransactionDraft } from '@/types/domain';
 import { formatRelativeDay } from '@/utils/date';
@@ -62,7 +64,9 @@ export default function JarvisScreen() {
   const { colors, isDark, blurTint } = useTheme();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ utterance?: string; invocationId?: string }>();
-  const { currency, isFamily } = useLedgerScope();
+  const { isFamily } = useLedgerScope();
+  // Voice entries use the speaker's own currency (from their country).
+  const currency = useSessionStore((s) => s.profile?.currency ?? DEFAULT_CURRENCY);
   const household = useActiveHousehold();
   const saveTransaction = useLedgerStore((s) => s.save);
   const removeTransaction = useLedgerStore((s) => s.remove);
@@ -95,7 +99,7 @@ export default function JarvisScreen() {
       setPhase('saving');
       try {
         const tx = await saveTransaction(draftFrom(value, transcript, share, clientRef.current), {
-          householdId: household?.id ?? null,
+          household: household ? { id: household.id, currency: household.currency } : null,
           currency,
         });
         setSaved(tx);
@@ -109,7 +113,7 @@ export default function JarvisScreen() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
       }
     },
-    [saveTransaction, share, household?.id, currency, close],
+    [saveTransaction, share, household, currency, close],
   );
 
   const handleTranscript = useCallback(

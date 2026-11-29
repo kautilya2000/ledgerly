@@ -8,6 +8,7 @@ import { useLedgerStore } from '@/stores/ledgerStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useStatementStore } from '@/stores/statementStore';
 import { cancelMonthlyStatementReminder } from '@/services/notifications';
+import { clearWidget } from '@/widget/useWidgetSync';
 
 /**
  * Mount once at the root. Restores the stored session, follows auth events,
@@ -40,6 +41,7 @@ export function useAuthBootstrap() {
         useStatementStore.getState().reset();
         // The next person to sign in on this device shouldn't get this account's reminders.
         void cancelMonthlyStatementReminder();
+        void clearWidget();
         useDeviceSettingsStore.getState().resetForSignOut();
       }
       setSession(session);

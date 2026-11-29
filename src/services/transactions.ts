@@ -13,7 +13,13 @@ const TX_SELECT =
 
 function normalize(row: unknown): Transaction {
   const t = row as Transaction;
-  return { ...t, amount: Number(t.amount), parse_confidence: t.parse_confidence == null ? null : Number(t.parse_confidence) };
+  return {
+    ...t,
+    amount: Number(t.amount),
+    parse_confidence: t.parse_confidence == null ? null : Number(t.parse_confidence),
+    fx_rate: t.fx_rate == null ? null : Number(t.fx_rate),
+    household_amount: t.household_amount == null ? null : Number(t.household_amount),
+  };
 }
 
 export interface ListOptions {

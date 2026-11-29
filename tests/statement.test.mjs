@@ -90,6 +90,17 @@ test('family statements show who logged each entry', () => {
   assert.equal(statementTitle({ householdName: null, isMonthly: false }), 'Personal Financial Report');
 });
 
+test('converted family entries show the original amount and rate', () => {
+  const html = buildStatementHtml({
+    ...base,
+    householdName: 'The Morgan Family',
+    transactions: [{ ...base.transactions[1], amount: 54.95, original: { amount: 50, currency: 'EUR', rate: 1.099 }, author: 'Max' }],
+  });
+  assert.ok(html.includes('\u2212$54.95'));
+  assert.ok(/(€50\.00|50,00\s€) at 1\.0990/.test(html), 'original amount and rate are listed');
+  assert.ok(html.includes('converted at the ECB reference rate'));
+});
+
 test('empty period renders placeholders, not broken tables', () => {
   const html = buildStatementHtml({ ...base, spending: [], income: [], transactions: [] });
   assert.ok(html.includes('No transactions in this period.'));

@@ -10,6 +10,7 @@ import { TransactionRow } from '@/components/transactions/TransactionRow';
 import { Avatar, Button, Card, InlineMessage, Screen, Text } from '@/components/ui';
 import { useLedgerScope } from '@/hooks/useLedgerScope';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
+import { useTourTarget } from '@/hooks/useTourTarget';
 import { useTransactionActions } from '@/hooks/useTransactionActions';
 import { useActiveHousehold } from '@/stores/householdStore';
 import { useLedgerStore } from '@/stores/ledgerStore';
@@ -76,6 +77,9 @@ export default function HomeScreen() {
   const refresh = useLedgerStore((s) => s.refresh);
   const actions = useTransactionActions();
   const name = displayNameOf(profile, user);
+  const balanceTarget = useTourTarget('balance');
+  const toggleTarget = useTourTarget('view-toggle');
+  const actionsTarget = useTourTarget('quick-actions');
 
   const addEntry = (type: 'debit' | 'credit') => router.push({ pathname: '/transaction/editor', params: { type } });
 
@@ -99,13 +103,19 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {household ? <ViewModeToggle /> : null}
+        {household ? (
+          <View ref={toggleTarget.ref} onLayout={toggleTarget.onLayout} collapsable={false}>
+            <ViewModeToggle />
+          </View>
+        ) : null}
 
         <StatementReadyBanner />
 
-        <BalanceCard summary={summary} currency={currency} scopeLabel={isFamily && household ? household.name : 'Personal'} />
+        <View ref={balanceTarget.ref} onLayout={balanceTarget.onLayout} collapsable={false}>
+          <BalanceCard summary={summary} currency={currency} scopeLabel={isFamily && household ? household.name : 'Personal'} />
+        </View>
 
-        <View style={{ flexDirection: 'row', gap: spacing.md }}>
+        <View ref={actionsTarget.ref} onLayout={actionsTarget.onLayout} collapsable={false} style={{ flexDirection: 'row', gap: spacing.md }}>
           <QuickAction label="Add income" tone="credit" onPress={() => addEntry('credit')} />
           <QuickAction label="Add expense" tone="debit" onPress={() => addEntry('debit')} />
         </View>
@@ -153,6 +163,7 @@ export default function HomeScreen() {
                     onEdit={actions.canModify(tx) ? actions.edit : undefined}
                     onDelete={actions.canModify(tx) ? actions.remove : undefined}
                     showAuthor={isFamily}
+                    scopeCurrency={isFamily ? currency : null}
                     isLast={i === recent.length - 1}
                   />
                 </Animated.View>

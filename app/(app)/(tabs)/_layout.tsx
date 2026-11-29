@@ -3,9 +3,11 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 
 import { GlassTabBar } from '@/components/navigation/GlassTabBar';
+import { TourOverlay } from '@/components/tour/TourOverlay';
 import { useLedgerSync } from '@/hooks/useLedgerScope';
 import { useMonthlyStatements } from '@/hooks/useMonthlyStatements';
 import { useWakeWord } from '@/hooks/useWakeWord';
+import { useWidgetSync } from '@/widget/useWidgetSync';
 import { useCategoryStore } from '@/stores/categoryStore';
 import { useTheme } from '@/theme';
 
@@ -17,6 +19,7 @@ export default function TabsLayout() {
   useLedgerSync();
   const { listening } = useWakeWord();
   useMonthlyStatements();
+  useWidgetSync();
 
   useEffect(() => {
     void useCategoryStore.getState().load().catch(() => undefined);
@@ -36,6 +39,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="reports" options={{ title: 'Reports' }} />
         <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
       </Tabs>
+      <TourOverlay />
     </View>
   );
 }

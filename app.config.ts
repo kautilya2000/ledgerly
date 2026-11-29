@@ -105,6 +105,28 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/withSyncedGroupPodfileFix',
     // Android launcher shortcuts + Google Assistant "open app feature".
     './plugins/withAndroidVoiceShortcuts',
+    // Android home-screen widget: one-tap voice logging + this month's totals.
+    [
+      'react-native-android-widget',
+      {
+        widgets: [
+          {
+            name: 'VoiceLog',
+            label: `${APP_NAME} voice`,
+            description: 'Tap the mic to log an expense by voice',
+            minWidth: '250dp',
+            minHeight: '110dp',
+            targetCellWidth: 4,
+            targetCellHeight: 2,
+            resizeMode: 'horizontal|vertical',
+            widgetCategory: 'home_screen',
+            previewImage: './assets/images/widget-preview.png',
+            // Android refreshes at most every 30 min; the app also pushes updates when totals change.
+            updatePeriodMillis: 1800000,
+          },
+        ],
+      },
+    ],
     ...(googleIosUrlScheme
       ? ([['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }]] as [
           string,

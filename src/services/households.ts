@@ -1,6 +1,8 @@
 import * as Linking from 'expo-linking';
 
 import { env } from '@/lib/env';
+import { currentSupabaseConfig } from '@/lib/supabase';
+import { setupLink } from '@/lib/supabaseConfig';
 import { supabase } from '@/lib/supabase';
 import type { HouseholdRole } from '@/types/database';
 import type { Household, HouseholdMember } from '@/types/domain';
@@ -34,10 +36,14 @@ export function inviteLink(code: string): string {
 
 export function inviteMessage(household: Pick<Household, 'name' | 'invite_code'>): string {
   const code = formatInviteCode(household.invite_code);
+  const config = currentSupabaseConfig();
+  // Apps configured on the device (not at build time) need the setup link first.
+  const setup = config?.source === 'device' ? `First, connect the app to our database: ${setupLink(config)}\n\n` : '';
   return (
     `Join our family budget "${household.name}" on ${env.appName}.\n\n` +
-    `Open this link on your phone: ${inviteLink(household.invite_code)}\n` +
-    `Or enter invite code ${code} in Profile → Family → Join household.`
+    setup +
+    `Then open this link on your phone: ${inviteLink(household.invite_code)}\n` +
+    `Or enter invite code ${code} in Profile → Join with invite code.`
   );
 }
 

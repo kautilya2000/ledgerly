@@ -1,7 +1,9 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { create } from 'zustand';
 
+import { getCountry } from '@/constants/countries';
 import { fetchProfile, updateProfile as updateProfileRequest } from '@/services/profile';
+import { setDisplayLocale } from '@/utils/currency';
 import type { TablesUpdate } from '@/types/database';
 import type { Profile } from '@/types/domain';
 
@@ -91,3 +93,10 @@ export function displayNameOf(profile: Profile | null, user: User | null): strin
   const email = profile?.email ?? user?.email ?? '';
   return profile?.full_name?.trim() || fromMeta?.trim() || email.split('@')[0] || 'You';
 }
+
+// Format every amount the way the signed-in user reads numbers (their country's locale).
+useSessionStore.subscribe((state, prev) => {
+  if (state.profile?.country !== prev.profile?.country) {
+    setDisplayLocale(getCountry(state.profile?.country)?.locale ?? null);
+  }
+});

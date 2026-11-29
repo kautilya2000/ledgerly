@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { RECENT_TRANSACTIONS_LIMIT } from '@/constants/config';
 import { domainForInsert } from '@/domain/merchants';
+import { getRate } from '@/services/fx';
 import { fetchPeriodSummary } from '@/services/analytics';
 import {
   createTransaction,
@@ -34,7 +35,15 @@ interface LedgerState {
   load: (scope: LedgerScope) => Promise<void>;
   refresh: () => Promise<void>;
   invalidate: () => void;
-  save: (draft: TransactionDraft, context: { householdId: string | null; currency: string; editingId?: string }) => Promise<Transaction>;
+  /**
+   * Create or update an entry. `currency` is the entry's own currency (the
+   * author's country currency; unchanged on edit). When shared with a household
+   * in another currency, the day's exchange rate is fetched and stored.
+   */
+  save: (
+    draft: TransactionDraft,
+    context: { household: { id: string; currency: string } | null; currency: string; editingId?: string },
+  ) => Promise<Transaction>;
   remove: (id: string) => Promise<Transaction | undefined>;
   restore: (tx: Transaction) => Promise<void>;
   reset: () => void;
@@ -79,12 +88,15 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
     void get().refresh();
   },
 
-  save: async (draft, { householdId, currency, editingId }) => {
+  save: async (draft, { household, currency, editingId }) => {
     const userId = useSessionStore.getState().user?.id;
     if (!userId) throw new Error('Not signed in');
     const categoryId = await resolveCategoryId(draft.categorySlug, draft.type);
     const isDebit = draft.type === 'debit';
     const merchant = isDebit ? draft.merchant?.trim() || null : null;
+
+    const shared = draft.shareWithHousehold && household !== null;
+    const fxRate = shared && household.currency !== currency ? (await getRate(currency, household.currency, draft.transactionDate)).rate : null;
 
     const row = {
       type: draft.type,
@@ -96,7 +108,8 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       payment_method: isDebit ? draft.paymentMethod : null,
       notes: draft.notes?.trim() || null,
       transaction_date: draft.transactionDate,
-      household_id: draft.shareWithHousehold ? householdId : null,
+      household_id: shared ? household.id : null,
+      fx_rate: fxRate,
     };
 
     const saved = editingId

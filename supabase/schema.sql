@@ -105,6 +105,8 @@ create table if not exists public.profiles (
   full_name                text,
   avatar_url               text,
   currency                 char(3) not null default 'USD',
+  -- ISO 3166-1 alpha-2; decides the currency and number format. NULL until onboarding.
+  country                  char(2) check (country ~ '^[A-Z]{2}$'),
   active_household_id      uuid references public.households (id) on delete set null,
   -- Device-specific settings (biometric lock, Jarvis wake word) live on the
   -- device, not here: they depend on that phone's hardware and permissions.
@@ -112,6 +114,9 @@ create table if not exists public.profiles (
   created_at               timestamptz not null default now(),
   updated_at               timestamptz not null default now()
 );
+
+-- For projects created before multi-currency support.
+alter table public.profiles add column if not exists country char(2) check (country ~ '^[A-Z]{2}$');
 
 drop trigger if exists profiles_updated_at on public.profiles;
 create trigger profiles_updated_at
@@ -280,6 +285,10 @@ create table if not exists public.transactions (
   -- Idempotency key from the client (voice utterance / Siri invocation id) so a
   -- replayed request can't log the same entry twice.
   client_ref        text check (char_length(client_ref) <= 80),
+  -- Shared entries in a currency other than the household's: the rate for the
+  -- entry's date and the converted amount (set by set_household_amount()).
+  fx_rate           numeric(18, 8) check (fx_rate > 0),
+  household_amount  numeric(14, 2),
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
   deleted_at        timestamptz,
@@ -291,8 +300,10 @@ create table if not exists public.transactions (
   constraint transactions_credit_fields_chk check (type = 'credit' or source is null)
 );
 
--- For projects created before client_ref existed.
+-- For projects created before client_ref / multi-currency existed.
 alter table public.transactions add column if not exists client_ref text check (char_length(client_ref) <= 80);
+alter table public.transactions add column if not exists fx_rate numeric(18, 8) check (fx_rate > 0);
+alter table public.transactions add column if not exists household_amount numeric(14, 2);
 create unique index if not exists transactions_client_ref_uq
   on public.transactions (user_id, client_ref) where client_ref is not null;
 
@@ -340,6 +351,51 @@ drop trigger if exists transactions_validate_category on public.transactions;
 create trigger transactions_validate_category
   before insert or update of category_id, type, household_id on public.transactions
   for each row execute function public.validate_transaction_category();
+
+-- Value shared entries in the household's currency so family totals never mix
+-- dollars and euros. The app supplies fx_rate (ECB rate for the entry's date)
+-- when the currencies differ; same-currency entries use 1.
+create or replace function public.set_household_amount()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  hh_currency char(3);
+begin
+  if new.household_id is null then
+    new.fx_rate := null;
+    new.household_amount := null;
+    return new;
+  end if;
+
+  select h.currency into hh_currency from public.households h where h.id = new.household_id;
+  if hh_currency is null or hh_currency = new.currency then
+    new.fx_rate := 1;
+    new.household_amount := new.amount;
+    return new;
+  end if;
+
+  if new.fx_rate is null then
+    raise exception 'An exchange rate from % to % is needed to share this entry', new.currency, hh_currency
+      using errcode = '22023';
+  end if;
+  new.household_amount := round(new.amount * new.fx_rate, 2);
+  return new;
+end;
+$$;
+
+drop trigger if exists transactions_set_household_amount on public.transactions;
+create trigger transactions_set_household_amount
+  before insert or update of amount, currency, household_id, fx_rate on public.transactions
+  for each row execute function public.set_household_amount();
+
+-- Backfill same-currency shared entries created before this column existed.
+update public.transactions t
+set fx_rate = 1, household_amount = t.amount
+from public.households h
+where t.household_id = h.id and t.household_amount is null and t.currency = h.currency;
 
 -- -----------------------------------------------------------------------------
 -- monthly_reports (PDF archive metadata)
@@ -558,7 +614,8 @@ security invoker
 set search_path = public
 as $$
   with scoped as (
-    select t.type, t.amount, t.transaction_date
+    -- Family view sums the household-currency amount.
+    select t.type, case when p_household_id is null then t.amount else coalesce(t.household_amount, t.amount) end as amount, t.transaction_date
     from public.transactions t
     where t.deleted_at is null
       and (
@@ -611,7 +668,7 @@ security invoker
 set search_path = public
 as $$
   with scoped as (
-    select t.category_id, t.amount
+    select t.category_id, case when p_household_id is null then t.amount else coalesce(t.household_amount, t.amount) end as amount
     from public.transactions t
     where t.deleted_at is null
       and t.type = p_type
@@ -653,8 +710,8 @@ as $$
   )
   select
     m.month,
-    coalesce(sum(t.amount) filter (where t.type = 'credit'), 0),
-    coalesce(sum(t.amount) filter (where t.type = 'debit'), 0)
+    coalesce(sum(case when p_household_id is null then t.amount else coalesce(t.household_amount, t.amount) end) filter (where t.type = 'credit'), 0),
+    coalesce(sum(case when p_household_id is null then t.amount else coalesce(t.household_amount, t.amount) end) filter (where t.type = 'debit'), 0)
   from months m
   left join public.transactions t
     on date_trunc('month', t.transaction_date)::date = m.month
@@ -691,7 +748,7 @@ as $$
       t.merchant,
       t.merchant_domain,
       c.slug,
-      t.amount,
+      case when p_household_id is null then t.amount else coalesce(t.household_amount, t.amount) end as amount,
       -- Group "Sam's Club" and "sams club" together.
       lower(regexp_replace(t.merchant, '[^A-Za-z0-9]', '', 'g')) as merchant_key
     from public.transactions t

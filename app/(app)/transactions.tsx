@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, RefreshControl, SectionList, View } from 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TransactionRow } from '@/components/transactions/TransactionRow';
+import { amountForScope } from '@/domain/currency';
 import { Chip, InlineMessage, Money, Text, TextField } from '@/components/ui';
 import { useLedgerScope } from '@/hooks/useLedgerScope';
 import { useTransactionActions } from '@/hooks/useTransactionActions';
@@ -24,7 +25,7 @@ interface Section {
   data: Transaction[];
 }
 
-function groupByDay(rows: Transaction[]): Section[] {
+function groupByDay(rows: Transaction[], scope: 'personal' | 'household'): Section[] {
   const sections: Section[] = [];
   for (const tx of rows) {
     const title = formatRelativeDay(tx.transaction_date);
@@ -34,7 +35,8 @@ function groupByDay(rows: Transaction[]): Section[] {
       sections.push(section);
     }
     section.data.push(tx);
-    section.net += tx.type === 'credit' ? tx.amount : -tx.amount;
+    const value = amountForScope(tx, scope);
+    section.net += tx.type === 'credit' ? value : -value;
   }
   return sections;
 }
@@ -111,7 +113,7 @@ export default function AllActivityScreen() {
   };
 
   const actions = useTransactionActions();
-  const sections = useMemo(() => groupByDay(rows), [rows]);
+  const sections = useMemo(() => groupByDay(rows, isFamily ? 'household' : 'personal'), [rows, isFamily]);
 
   return (
     <SectionList
@@ -174,6 +176,7 @@ export default function AllActivityScreen() {
             onEdit={actions.canModify(item) ? actions.edit : undefined}
             onDelete={actions.canModify(item) ? actions.remove : undefined}
             showAuthor={isFamily}
+            scopeCurrency={isFamily ? currency : null}
             showDate={false}
             isLast={index === section.data.length - 1}
           />

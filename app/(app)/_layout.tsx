@@ -1,4 +1,4 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, useSegments } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 
@@ -14,6 +14,14 @@ export const unstable_settings = {
 export default function AppLayout() {
   const { colors } = useTheme();
   const pendingInviteCode = useSessionStore((s) => s.pendingInviteCode);
+
+  // First run: pick a country (sets the currency) before anything else.
+  const needsOnboarding = useSessionStore((s) => s.profile !== null && !s.profile.country);
+  const segments = useSegments();
+  const onOnboarding = segments[segments.length - 1] === 'onboarding';
+  useEffect(() => {
+    if (needsOnboarding && !onOnboarding) router.replace('/onboarding');
+  }, [needsOnboarding, onOnboarding]);
 
   // Finish a family invite that was opened while signed out.
   useEffect(() => {
@@ -41,7 +49,8 @@ export default function AppLayout() {
       <Stack.Screen name="household/manage" options={{ title: 'Family' }} />
       <Stack.Screen name="account/edit" options={{ title: 'Edit profile', presentation: 'modal' }} />
       <Stack.Screen name="account/password" options={{ title: 'Change password', presentation: 'modal' }} />
-      <Stack.Screen name="settings/currency" options={{ title: 'Currency' }} />
+      <Stack.Screen name="settings/country" options={{ title: 'Country & currency' }} />
+      <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }} />
       <Stack.Screen name="design-system" options={{ title: 'Design system' }} />
       <Stack.Screen
         name="transaction/editor"

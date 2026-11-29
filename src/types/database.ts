@@ -25,6 +25,7 @@ export interface Database {
           full_name: string | null;
           avatar_url: string | null;
           currency: string;
+          country: string | null;
           active_household_id: string | null;
           monthly_report_enabled: boolean;
           created_at: Timestamp;
@@ -36,6 +37,7 @@ export interface Database {
           full_name?: string | null;
           avatar_url?: string | null;
           currency?: string;
+          country?: string | null;
           active_household_id?: string | null;
           monthly_report_enabled?: boolean;
         };
@@ -133,6 +135,8 @@ export interface Database {
           voice_transcript: string | null;
           parse_confidence: number | null;
           client_ref: string | null;
+          fx_rate: number | null;
+          household_amount: number | null;
           created_at: Timestamp;
           updated_at: Timestamp;
           deleted_at: Timestamp | null;
@@ -155,6 +159,7 @@ export interface Database {
           voice_transcript?: string | null;
           parse_confidence?: number | null;
           client_ref?: string | null;
+          fx_rate?: number | null;
         };
         Update: Partial<Omit<Database['public']['Tables']['transactions']['Insert'], 'id' | 'user_id'>> & {
           deleted_at?: Timestamp | null;

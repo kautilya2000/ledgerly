@@ -3,7 +3,9 @@ import { router } from 'expo-router';
 import {
   Check,
   AudioLines,
+  Link2,
   Coins,
+  Compass,
   Fingerprint,
   KeyRound,
   LogOut,
@@ -16,12 +18,16 @@ import {
   UsersRound,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, Platform, View } from 'react-native';
+import { Alert, Platform, Share, View } from 'react-native';
 
 import { MemberStack } from '@/components/household/MemberStack';
 import { Avatar, Card, InlineMessage, ListRow, Screen, SegmentedControl, Text } from '@/components/ui';
+import { flagEmoji, getCountry } from '@/constants/countries';
 import { getCurrency } from '@/constants/currencies';
+import { useTourStore } from '@/stores/tourStore';
 import { env } from '@/lib/env';
+import { currentSupabaseConfig } from '@/lib/supabase';
+import { setupLink } from '@/lib/supabaseConfig';
 import { linkedProviders, signOut } from '@/services/auth';
 import { authenticate, getBiometricSupport, type BiometricSupport } from '@/services/biometrics';
 import { formatInviteCode } from '@/services/households';
@@ -67,6 +73,7 @@ export default function ProfileScreen() {
   const providers = linkedProviders(session);
   const hasPassword = providers.includes('email');
   const currency = getCurrency(profile?.currency);
+  const country = getCountry(profile?.country);
   const BiometricIcon = biometrics?.kind === 'face' ? ScanFace : Fingerprint;
 
   const toggleBiometrics = async (next: boolean) => {
@@ -259,10 +266,19 @@ export default function ProfileScreen() {
               onPress={() => router.push('/account/edit')}
             />
             <ListRow
-              title="Currency"
-              value={`${currency.code} ${currency.symbol}`}
+              title="Country & currency"
+              subtitle={country ? `${flagEmoji(country.code)} ${country.name}` : 'Not set'}
+              value={`${currency.code} ${currency.symbol !== currency.code ? currency.symbol : ''}`.trim()}
               icon={<Coins size={18} color={colors.accent} />}
-              onPress={() => router.push('/settings/currency')}
+              onPress={() => router.push('/settings/country')}
+            />
+            <ListRow
+              title="Replay guided tour"
+              icon={<Compass size={18} color={colors.accent} />}
+              onPress={() => {
+                useTourStore.getState().requestStart();
+                router.navigate('/');
+              }}
             />
             <View style={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -282,6 +298,23 @@ export default function ProfileScreen() {
             </View>
           </Card>
         </View>
+
+        {/* App connection */}
+        <Card padding="none">
+          <ListRow
+            title="Share app setup link"
+            subtitle="Family members tap it after installing to connect to the same database."
+            icon={<Link2 size={18} color={colors.accent} />}
+            onPress={() => {
+              const config = currentSupabaseConfig();
+              if (!config) return;
+              void Share.share({
+                message: `Connect ${env.appName} to our family database (tap after installing the app):\n${setupLink(config)}`,
+              }).catch(() => undefined);
+            }}
+            isLast
+          />
+        </Card>
 
         {__DEV__ ? (
           <Card padding="none">

@@ -33,6 +33,9 @@ src/
   domain/                    Pure logic: categoryEngine, merchants, voiceParser (offline NLP), numberWords, voiceReplies,
                              statementHtml (PDF template)
   components/voice/          VoiceWaveform, AppIntentHandler (Siri → Jarvis)
+  components/tour/           Guided tour overlay + steps
+  components/setup/          First-launch Supabase connection screen
+  widget/                    Android home-screen widget (UI, headless task, sync)
   components/reports/        StatementCard, StatementReadyBanner
   services/                  auth, profile, households, biometrics, transactions, categories, analytics, reports
   stores/                    zustand: session, household (+ view mode), ledger, categories, toasts, device settings
@@ -43,7 +46,7 @@ supabase/functions/parse-intent   Edge Function: free LLM (Gemini / Groq) → tr
 app-intents/                 Swift App Intents for Siri & Shortcuts (compiled into the iOS app)
 plugins/                     Config plugins: Android shortcuts + Assistant App Actions; CocoaPods fix for inline modules
 scripts/                     Placeholder icon generator (no dependencies)
-tests/                       Node test runner tests for the pure logic (`npm test`)
+tests/                       `npm test`: pure logic + schema.sql run in PGlite (real Postgres in WASM)
 .github/workflows/ci.yml     CI on every push / PR: Expo config check, typecheck, tests
 ```
 
@@ -53,7 +56,7 @@ tests/                       Node test runner tests for the pure logic (`npm tes
    ```bash
    npm install
    ```
-2. **Create a free Supabase project** at supabase.com. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it.
+2. **Create a free Supabase project** and run `supabase/schema.sql` in it. The step-by-step guide is in [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md).
 3. **Configure the environment**
    ```bash
    cp .env.example .env
@@ -127,7 +130,9 @@ Supabase Realtime keeps Home up to date when a family member logs something.
 
 **Currencies.** Totals are added up in the currency of the current view: your profile's for Personal, the household's for Family. Entries recorded in another currency are not converted.
 
-**Tests.** `npm test` runs the category engine, merchant matching and amount parsing tests with Node's built-in test runner. It needs Node 22.18 or newer and no extra packages.
+**Tests.** `npm test` uses Node's built-in test runner and needs Node 22.18 or newer. It covers:
+- the category engine, merchant matching, amount parsing, the voice parser, the statement template and currency rules;
+- `supabase/schema.sql` itself, run inside PGlite with a USD member and a EUR member sharing a household. That checks balances, conversion, privacy rules and the safeguards.
 
 > Phase 3 adds the native `@react-native-community/datetimepicker`. Rebuild your development build with `npx expo run:ios` or `npx expo run:android`. If you ran `schema.sql` before, run it again to add the `get_top_merchants` function. The script is safe to re-run.
 
@@ -162,6 +167,44 @@ For Groq, set `LLM_PROVIDER=groq GROQ_API_KEY=…` instead. You can override the
 > **CocoaPods note:** Expo's inline modules (used for the Siri intents) add a project attribute that CocoaPods' Xcodeproj gem (1.28.1) rejects on any later `pod install`. `plugins/withSyncedGroupPodfileFix.js` strips that cosmetic attribute at the top of the generated Podfile. Remove the plugin once Xcodeproj supports it.
 
 > Phase 4 adds native code: the Swift intents in `app-intents/` and the Android shortcuts plugin. Rebuild with `npx expo prebuild --clean` and then `npx expo run:ios` or `npx expo run:android`. If you ran `schema.sql` earlier, run it again to add the `client_ref` column.
+
+## Countries & currencies
+
+- **Your country sets your currency.** On first launch you pick your country, and it sets your currency and how numbers are written: United States gives `$1,234.56`, Germany gives `1.234,56 €`. Change it any time in **Profile → Country & currency**. Entries you already logged keep their original currency.
+- **Every entry is recorded in its author's currency.** A family can mix currencies, for example one member in the USA and one in Germany.
+- **Households have one currency,** chosen when the household is created. When someone shares an entry in a different currency, the app fetches that day's official **European Central Bank** rate from Frankfurter (free, no key). It stores the rate and the converted amount with the entry.
+- **Family totals add like with like.** The Family view, Analytics and family statements all use the converted amounts. Each converted row also shows its original amount ("€100.00 · ≈ $109.90").
+- The free currency-api on jsDelivr covers currencies the ECB doesn't publish (AED, SAR). Offline, the last known rate is used.
+
+## Guided tour
+
+On a phone's first visit to Home, a short spotlight tour points out the balance card, the Personal/Family switch, quick add, the Jarvis orb, Analytics, Reports and Profile. **Skip tour** is available on every step. Replay it from **Profile → Replay guided tour**.
+
+## Android home-screen widget
+
+Long-press the home screen → **Widgets** → **Ledgerly voice**. The widget shows this month's spending and income, and has three buttons:
+- **Hey Jarvis:** opens Jarvis already listening.
+- **− Expense** and **+ Income:** open the manual entry form.
+
+Android widgets can't use the microphone themselves, so the mic button opens the app's voice sheet in one tap. The totals refresh whenever the app loads new data. The widget is built with `react-native-android-widget`: see `src/widget/`.
+
+## Installing the Android APK
+
+1. Build it (needs Android Studio's SDK and JDK 17–21):
+   ```bash
+   npx expo prebuild --platform android --clean
+   ```
+   ```bash
+   cd android && ./gradlew assembleRelease
+   ```
+   The APK is written to `android/app/build/outputs/apk/release/app-release.apk`.
+2. Send the APK to each phone, for example through Google Drive, email or a USB cable.
+3. On the phone, open the file. Allow **Install unknown apps** for the app you opened it from when Android asks, then tap **Install**.
+4. On first launch the app connects to Supabase:
+   - **If the APK was built with `.env` values,** it connects automatically.
+   - **If not,** it asks for the Project URL and anon key, or a **setup link**. Anyone already connected can send that link from **Profile → Share app setup link**, and household invites include it too.
+
+> **About the signing key:** this release build is signed with the React Native template's debug key. That's fine for installing on your own family's phones, but it isn't suitable for the Play Store. Keep building from this project so updates install over the old version.
 
 ## Monthly statements (PDF)
 
@@ -219,6 +262,10 @@ For Groq, set `LLM_PROVIDER=groq GROQ_API_KEY=…` instead. You can override the
 - [x] **Phase 3:** CategoryIconEngine, merchant logos, manual entry, Home dashboard, Analytics
 - [x] **Phase 4:** Jarvis voice modal, LLM + offline parser, Siri App Intents, Android shortcuts
 - [x] **Phase 5:** 1st-of-month scheduler, PDF statement, download + family share
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

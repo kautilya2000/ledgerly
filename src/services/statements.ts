@@ -5,6 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
 import { resolveCategoryVisual } from '@/domain/categoryEngine';
+import { amountForScope } from '@/domain/currency';
 import {
   buildStatementHtml,
   pageSizeFor,
@@ -94,16 +95,21 @@ export async function gatherStatementData(ctx: StatementContext, range: DateRang
     spending: categoryRows(spending, 'debit'),
     income: categoryRows(income, 'credit'),
     // Oldest first, like a bank statement.
-    transactions: [...txs].reverse().map((t) => ({
-      date: t.transaction_date,
-      type: t.type,
-      counterparty: (t.type === 'debit' ? t.merchant : t.source) ?? null,
-      category: t.category.name,
-      via: t.created_via,
-      amount: t.amount,
-      author: t.author?.full_name ?? null,
-      notes: t.notes,
-    })),
+    transactions: [...txs].reverse().map((t) => {
+      const converted = householdId !== null && t.currency !== ctx.currency && t.household_amount !== null;
+      return {
+        date: t.transaction_date,
+        type: t.type,
+        counterparty: (t.type === 'debit' ? t.merchant : t.source) ?? null,
+        category: t.category.name,
+        via: t.created_via,
+        // Family statements are in the household currency.
+        amount: householdId !== null ? amountForScope(t, 'household') : t.amount,
+        author: t.author?.full_name ?? null,
+        notes: t.notes,
+        original: converted ? { amount: t.amount, currency: t.currency, rate: t.fx_rate ?? 1 } : null,
+      };
+    }),
     reference: `${env.appName.slice(0, 3).toUpperCase()}-${isMonthly ? range.start.slice(0, 7) : `${range.start}-${range.end}`}-${householdId ? 'H' : 'P'}`,
   };
 }

@@ -7,6 +7,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui';
+import { useTourTarget } from '@/hooks/useTourTarget';
 import { layout, spacing, useTheme, zIndex } from '@/theme';
 
 import { JarvisOrb } from './JarvisOrb';
@@ -17,6 +18,16 @@ const ICONS: Record<string, LucideIcon> = {
   reports: FileText,
   profile: UserRound,
 };
+
+/** A tab button that can be spotlighted by the guided tour. */
+function TourAnchor({ id, children, style }: { id: string; children: React.ReactNode; style?: object }) {
+  const target = useTourTarget(id);
+  return (
+    <View ref={target.ref} onLayout={target.onLayout} collapsable={false} style={style}>
+      {children}
+    </View>
+  );
+}
 
 export interface GlassTabBarProps extends BottomTabBarProps {
   onOrbPress: () => void;
@@ -45,8 +56,8 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab, onOrbP
     const color = focused ? colors.tabIconActive : colors.tabIconInactive;
 
     return (
+      <TourAnchor key={route.key} id={`tab-${route.name}`} style={{ flex: 1 }}>
       <Pressable
-        key={route.key}
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
         accessibilityLabel={label}
@@ -65,6 +76,7 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab, onOrbP
           {label}
         </Text>
       </Pressable>
+      </TourAnchor>
     );
   };
 
@@ -89,9 +101,9 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab, onOrbP
       <View style={{ flexDirection: 'row', alignItems: 'center', height: layout.tabBarHeight, paddingHorizontal: spacing.sm }}>
         {state.routes.slice(0, half).map((_, i) => renderTab(i))}
         <View style={{ width: layout.fabSize + spacing.md, alignItems: 'center' }}>
-          <View style={{ marginTop: -layout.fabSize * 0.55 }}>
+          <TourAnchor id="orb" style={{ marginTop: -layout.fabSize * 0.55 }}>
             <JarvisOrb onPress={onOrbPress} onLongPress={onOrbLongPress} listening={orbListening} />
-          </View>
+          </TourAnchor>
         </View>
         {state.routes.slice(half).map((_, i) => renderTab(half + i))}
       </View>
