@@ -216,3 +216,7 @@ For Groq, set `LLM_PROVIDER=groq GROQ_API_KEY=…` instead. You can override the
 - [x] **Phase 3:** CategoryIconEngine, merchant logos, manual entry, Home dashboard, Analytics
 - [x] **Phase 4:** Jarvis voice modal, LLM + offline parser, Siri App Intents, Android shortcuts
 - [x] **Phase 5:** 1st-of-month scheduler, PDF statement, download + family share
+
+## License
+
+[MIT](LICENSE) © 2026 Kautilya Kankipati
