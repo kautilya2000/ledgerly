@@ -1,5 +1,7 @@
 # Ledgerly — Personal & Family Expense Tracker
 
+[![CI](https://github.com/kautilya2000/ledgerly/actions/workflows/ci.yml/badge.svg)](https://github.com/kautilya2000/ledgerly/actions/workflows/ci.yml)
+
 Expo (SDK 58, React Native 0.88, TypeScript) app for iOS and Android: debit expenses and salary credits, the "Hey Jarvis" voice assistant, family households, and a monthly PDF statement generated on the 1st. It uses free tiers and open-source packages only.
 
 ## Project layout
@@ -42,6 +44,7 @@ app-intents/                 Swift App Intents for Siri & Shortcuts (compiled in
 plugins/                     Config plugins: Android shortcuts + Assistant App Actions; CocoaPods fix for inline modules
 scripts/                     Placeholder icon generator (no dependencies)
 tests/                       Node test runner tests for the pure logic (`npm test`)
+.github/workflows/ci.yml     CI on every push / PR: Expo config check, typecheck, tests
 ```
 
 ## Setup
