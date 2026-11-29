@@ -59,3 +59,12 @@ for (const [english, expected] of translated) {
     for (const [k, v] of Object.entries(expected)) assert.equal(out.intent[k], v, `${k} for "${english}"`);
   });
 }
+
+test('cleanTranslation fixes ML Kit slips in spending phrases', () => {
+  assert.equal(cleanTranslation('“50 dollars in patrol in Sams Club”'), '50 dollars for petrol at Sams Club');
+  const out = parseVoiceCommand(cleanTranslation('50 dollars in patrol in Sams Club'), TODAY);
+  assert.equal(out.ok, true);
+  assert.equal(out.intent.category, 'Fuel');
+  assert.equal(out.intent.merchant, "Sam's Club");
+  assert.equal(out.intent.amount, 50);
+});
