@@ -1,6 +1,6 @@
 import 'react-native-url-polyfill/auto';
 
-import { createClient, processLock, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 import type { Database } from '@/types/database';
@@ -9,16 +9,16 @@ import { env } from './env';
 import { secureStorage } from './secureStorage';
 import { buildTimeConfig, type SupabaseConfig } from './supabaseConfig';
 
-function makeClient(url: string, anonKey: string): SupabaseClient<Database> {
+function makeClient(url: string, anonKey: string, configured: boolean): SupabaseClient<Database> {
   return createClient<Database>(url, anonKey, {
     auth: {
       storage: secureStorage,
-      autoRefreshToken: true,
-      persistSession: true,
+      // The placeholder client (no project connected yet) must stay idle.
+      autoRefreshToken: configured,
+      persistSession: configured,
       // Native apps receive OAuth/magic-link results via deep links, not the URL bar.
       detectSessionInUrl: Platform.OS === 'web',
       flowType: 'pkce',
-      lock: processLock,
     },
     global: {
       headers: { 'x-client-info': `${env.appName.toLowerCase()}-mobile` },
@@ -35,11 +35,15 @@ let activeConfig: SupabaseConfig | null = initial;
  * screen that uses it renders. Until then it points nowhere.
  */
 // eslint-disable-next-line import/no-mutable-exports
-export let supabase: SupabaseClient<Database> = makeClient(initial?.url ?? 'http://localhost:54321', initial?.anonKey ?? 'not-configured');
+export let supabase: SupabaseClient<Database> = makeClient(
+  initial?.url ?? 'http://localhost:54321',
+  initial?.anonKey ?? 'not-configured',
+  initial !== null,
+);
 
 export function configureSupabase(config: SupabaseConfig): void {
   if (activeConfig?.url === config.url && activeConfig.anonKey === config.anonKey) return;
-  supabase = makeClient(config.url, config.anonKey);
+  supabase = makeClient(config.url, config.anonKey, true);
   activeConfig = config;
 }
 

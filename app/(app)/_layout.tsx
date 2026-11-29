@@ -8,7 +8,7 @@ import { useSessionStore } from '@/stores/sessionStore';
 import { useTheme } from '@/theme';
 
 export const unstable_settings = {
-  initialRouteName: '(tabs)',
+  anchor: '(tabs)',
 };
 
 export default function AppLayout() {

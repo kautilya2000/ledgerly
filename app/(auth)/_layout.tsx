@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { useTheme } from '@/theme';
 
 export const unstable_settings = {
-  initialRouteName: 'sign-in',
+  anchor: 'sign-in',
 };
 
 export default function AuthLayout() {
