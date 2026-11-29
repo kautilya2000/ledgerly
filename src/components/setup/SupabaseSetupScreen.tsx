@@ -53,12 +53,15 @@ export function SupabaseSetupScreen({ onConfigured }: { onConfigured: (config: S
 
   // Opened from a setup link a family member shared → connect straight away.
   useEffect(() => {
-    if (!linkUrl) return;
+    if (!linkUrl || !/:\/\/setup\b/.test(linkUrl)) return;
     const parsed = parseSetupLink(linkUrl);
     if (parsed) {
       setUrl(parsed.url);
       setKey(parsed.anonKey);
       void connect(parsed.url, parsed.anonKey);
+    } else {
+      // A setup link arrived but its URL or key is missing, malformed, or a secret key.
+      setError('This setup link isn’t valid. Ask for a new link, or enter the Project URL and anon key below.');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkUrl]);
