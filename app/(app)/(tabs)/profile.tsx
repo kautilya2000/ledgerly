@@ -1,0 +1,302 @@
+import Constants from 'expo-constants';
+import { router } from 'expo-router';
+import {
+  Check,
+  AudioLines,
+  Coins,
+  Fingerprint,
+  KeyRound,
+  LogOut,
+  Palette,
+  PencilLine,
+  Plus,
+  ScanFace,
+  Smartphone,
+  Ticket,
+  UsersRound,
+} from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Platform, View } from 'react-native';
+
+import { MemberStack } from '@/components/household/MemberStack';
+import { Avatar, Card, InlineMessage, ListRow, Screen, SegmentedControl, Text } from '@/components/ui';
+import { getCurrency } from '@/constants/currencies';
+import { env } from '@/lib/env';
+import { linkedProviders, signOut } from '@/services/auth';
+import { authenticate, getBiometricSupport, type BiometricSupport } from '@/services/biometrics';
+import { formatInviteCode } from '@/services/households';
+import { ensureSpeechPermissions, isSpeechRecognitionAvailable } from '@/services/speech';
+import { RELOCK_OPTIONS, useDeviceSettingsStore } from '@/stores/deviceSettingsStore';
+import { useActiveHousehold, useHouseholdStore } from '@/stores/householdStore';
+import { displayNameOf, useSessionStore } from '@/stores/sessionStore';
+import { spacing, useTheme, useThemeContext, type ThemePreference } from '@/theme';
+
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <Text variant="overline" color="textSecondary" style={{ marginBottom: spacing.sm, marginLeft: spacing.xs }}>
+      {children}
+    </Text>
+  );
+}
+
+export default function ProfileScreen() {
+  const { colors } = useTheme();
+  const { preference, setPreference } = useThemeContext();
+  const session = useSessionStore((s) => s.session);
+  const profile = useSessionStore((s) => s.profile);
+  const user = useSessionStore((s) => s.user);
+  const households = useHouseholdStore((s) => s.households);
+  const members = useHouseholdStore((s) => s.members);
+  const householdError = useHouseholdStore((s) => s.error);
+  const setActiveHousehold = useHouseholdStore((s) => s.setActiveHousehold);
+  const active = useActiveHousehold();
+
+  const biometricEnabled = useDeviceSettingsStore((s) => s.biometricLockEnabled);
+  const setBiometricEnabled = useDeviceSettingsStore((s) => s.setBiometricLockEnabled);
+  const relockAfter = useDeviceSettingsStore((s) => s.relockAfterSeconds);
+  const setRelockAfter = useDeviceSettingsStore((s) => s.setRelockAfterSeconds);
+  const [biometrics, setBiometrics] = useState<BiometricSupport | null>(null);
+  const wakeWordEnabled = useDeviceSettingsStore((s) => s.wakeWordEnabled);
+  const setWakeWordEnabled = useDeviceSettingsStore((s) => s.setWakeWordEnabled);
+
+  useEffect(() => {
+    getBiometricSupport().then(setBiometrics).catch(() => undefined);
+  }, []);
+
+  const name = displayNameOf(profile, user);
+  const providers = linkedProviders(session);
+  const hasPassword = providers.includes('email');
+  const currency = getCurrency(profile?.currency);
+  const BiometricIcon = biometrics?.kind === 'face' ? ScanFace : Fingerprint;
+
+  const toggleBiometrics = async (next: boolean) => {
+    if (!next) {
+      setBiometricEnabled(false);
+      return;
+    }
+    if (!biometrics?.available) {
+      Alert.alert(
+        `${biometrics?.label ?? 'Biometrics'} not set up`,
+        `Set up ${biometrics?.label ?? 'Face ID or fingerprint'} in your device settings first, then turn on the app lock.`,
+      );
+      return;
+    }
+    // Confirm it works before relying on it, so nobody locks themselves out.
+    const ok = await authenticate(`Turn on ${biometrics.label} lock`);
+    if (ok) setBiometricEnabled(true);
+  };
+
+  const toggleWakeWord = async (next: boolean) => {
+    if (!next) {
+      setWakeWordEnabled(false);
+      return;
+    }
+    if (!isSpeechRecognitionAvailable()) {
+      Alert.alert('Not available', 'Speech recognition isn’t available on this device.');
+      return;
+    }
+    if (await ensureSpeechPermissions()) setWakeWordEnabled(true);
+    else Alert.alert('Permission needed', 'Allow microphone and speech recognition in Settings to use hands-free Jarvis.');
+  };
+
+  const confirmSignOut = () => {
+    Alert.alert('Sign out?', `You’ll need to sign in again to use ${env.appName} on this device.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: () => void signOut().catch(() => undefined) },
+    ]);
+  };
+
+  return (
+    <Screen>
+      <View style={{ gap: spacing.xxl }}>
+        <Text variant="h1" accessibilityRole="header">
+          Profile
+        </Text>
+
+        {/* Account */}
+        <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
+            <Avatar name={name} uri={profile?.avatar_url} size={60} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="h3" numberOfLines={1}>
+                {name}
+              </Text>
+              <Text variant="caption" color="textSecondary" numberOfLines={1}>
+                {user?.email}
+              </Text>
+              <Text variant="caption" color="textTertiary">
+                Signed in with {providers.map((p) => (p === 'google' ? 'Google' : p === 'email' ? 'Email' : p)).join(' + ') || 'Email'}
+              </Text>
+            </View>
+          </View>
+        </Card>
+
+        {/* Family */}
+        <View>
+          <SectionTitle>Family</SectionTitle>
+          {householdError ? <InlineMessage tone="error" message={householdError} /> : null}
+          <Card padding="none">
+            {active ? (
+              <ListRow
+                title={active.name}
+                subtitle={`${active.myRole[0]!.toUpperCase()}${active.myRole.slice(1)} · Invite code ${formatInviteCode(active.invite_code)}`}
+                icon={<UsersRound size={18} color={colors.accent} />}
+                trailing={<MemberStack members={members} size={24} max={3} />}
+                onPress={() => router.push('/household/manage')}
+              />
+            ) : (
+              <ListRow
+                title="No household yet"
+                subtitle="Share spending and monthly statements with family."
+                icon={<UsersRound size={18} color={colors.accent} />}
+              />
+            )}
+            {households.length > 1
+              ? households
+                  .filter((h) => h.id !== active?.id)
+                  .map((h) => (
+                    <ListRow
+                      key={h.id}
+                      title={`Switch to ${h.name}`}
+                      subtitle={`${h.memberCount} ${h.memberCount === 1 ? 'member' : 'members'}`}
+                      icon={<Check size={18} color={colors.textTertiary} />}
+                      iconBackground={colors.surfaceMuted}
+                      onPress={() => void setActiveHousehold(h.id).catch((e: Error) => Alert.alert('Couldn’t switch', e.message))}
+                    />
+                  ))
+              : null}
+            <ListRow
+              title="Create household"
+              icon={<Plus size={18} color={colors.credit} />}
+              iconBackground={colors.creditSurface}
+              onPress={() => router.push('/household/create')}
+            />
+            <ListRow
+              title="Join with invite code"
+              icon={<Ticket size={18} color={colors.accentSecondary} />}
+              iconBackground={colors.surfaceMuted}
+              onPress={() => router.push('/household/join')}
+              isLast
+            />
+          </Card>
+        </View>
+
+        {/* Voice */}
+        <View>
+          <SectionTitle>Jarvis voice assistant</SectionTitle>
+          <Card padding="none">
+            <ListRow
+              title="Hands-free “Hey Jarvis”"
+              subtitle="Listens for the wake phrase while the app is open on a main tab. Your speech is transcribed by the phone’s recognizer; audio isn’t recorded or stored."
+              icon={<AudioLines size={18} color={colors.accent} />}
+              switchValue={wakeWordEnabled}
+              onSwitchChange={(v) => void toggleWakeWord(v)}
+            />
+            <ListRow
+              title={Platform.OS === 'ios' ? 'Use with Siri' : 'Use from your home screen'}
+              subtitle={
+                Platform.OS === 'ios'
+                  ? `Say “Hey Siri, log an expense in ${env.appName}” or “Hey Siri, add income in ${env.appName}”. They also appear in the Shortcuts app.`
+                  : `Long-press the ${env.appName} icon for “Log by voice” and “Add expense” shortcuts, or say “Hey Google, open ${env.appName}”.`
+              }
+              icon={<Smartphone size={18} color={colors.accent} />}
+              isLast
+            />
+          </Card>
+        </View>
+
+        {/* Security */}
+        <View>
+          <SectionTitle>Security</SectionTitle>
+          <Card padding="none">
+            <ListRow
+              title={`${biometrics?.label ?? 'Biometric'} lock`}
+              subtitle={
+                biometrics?.notEnrolled
+                  ? `Set up ${biometrics.label} in device settings to use this.`
+                  : 'Require authentication to open the app.'
+              }
+              icon={<BiometricIcon size={18} color={colors.accent} />}
+              switchValue={biometricEnabled}
+              onSwitchChange={(v) => void toggleBiometrics(v)}
+              disabled={biometrics !== null && !biometrics.available && !biometricEnabled}
+              isLast={!biometricEnabled && !hasPassword}
+            />
+            {biometricEnabled ? (
+              <View style={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm, borderBottomWidth: hasPassword ? 1 : 0, borderBottomColor: colors.divider }}>
+                <Text variant="caption" color="textSecondary">
+                  Lock again after leaving the app
+                </Text>
+                <SegmentedControl<string>
+                  accessibilityLabel="Re-lock delay"
+                  value={String(relockAfter)}
+                  onChange={(v) => setRelockAfter(Number(v))}
+                  segments={RELOCK_OPTIONS.map((o) => ({
+                    value: String(o.seconds),
+                    label: o.seconds === 0 ? 'Now' : `${o.seconds / 60}m`,
+                  }))}
+                />
+              </View>
+            ) : null}
+            {hasPassword ? (
+              <ListRow
+                title="Change password"
+                icon={<KeyRound size={18} color={colors.accent} />}
+                onPress={() => router.push('/account/password')}
+                isLast
+              />
+            ) : null}
+          </Card>
+        </View>
+
+        {/* Preferences */}
+        <View>
+          <SectionTitle>Preferences</SectionTitle>
+          <Card padding="none">
+            <ListRow
+              title="Edit name"
+              icon={<PencilLine size={18} color={colors.accent} />}
+              onPress={() => router.push('/account/edit')}
+            />
+            <ListRow
+              title="Currency"
+              value={`${currency.code} ${currency.symbol}`}
+              icon={<Coins size={18} color={colors.accent} />}
+              onPress={() => router.push('/settings/currency')}
+            />
+            <View style={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                <Palette size={18} color={colors.textSecondary} />
+                <Text variant="callout">Appearance</Text>
+              </View>
+              <SegmentedControl<ThemePreference>
+                accessibilityLabel="Appearance"
+                value={preference}
+                onChange={setPreference}
+                segments={[
+                  { value: 'dark', label: 'Dark' },
+                  { value: 'light', label: 'Light' },
+                  { value: 'system', label: 'System' },
+                ]}
+              />
+            </View>
+          </Card>
+        </View>
+
+        {__DEV__ ? (
+          <Card padding="none">
+            <ListRow title="Design system preview" onPress={() => router.push('/design-system')} isLast />
+          </Card>
+        ) : null}
+
+        <Card padding="none">
+          <ListRow title="Sign out" icon={<LogOut size={18} color={colors.danger} />} iconBackground={colors.debitSurface} destructive onPress={confirmSignOut} isLast />
+        </Card>
+
+        <Text variant="caption" color="textTertiary" align="center">
+          {env.appName} {Constants.expoConfig?.version ?? ''}
+        </Text>
+      </View>
+    </Screen>
+  );
+}
