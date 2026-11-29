@@ -1,8 +1,15 @@
 # Ledgerly — Personal & Family Expense Tracker
 
 [![CI](https://github.com/kautilya2000/ledgerly/actions/workflows/ci.yml/badge.svg)](https://github.com/kautilya2000/ledgerly/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/kautilya2000/ledgerly)](https://github.com/kautilya2000/ledgerly/releases/latest)
 
 Expo (SDK 58, React Native 0.88, TypeScript) app for iOS and Android: debit expenses and salary credits, the "Hey Jarvis" voice assistant, family households, and a monthly PDF statement generated on the 1st. It uses free tiers and open-source packages only.
+
+## Download
+
+**Android:** [**Download Ledgerly-1.0.0.apk**](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.0/Ledgerly-1.0.0.apk) (112 MB, Android 7.0+). Install notes are on the [release page](https://github.com/kautilya2000/ledgerly/releases/latest), and the steps are under [Installing the Android APK](#installing-the-android-apk) below.
+
+On first launch the app asks you to connect to your family's free Supabase project: see [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md). iOS has no prebuilt download; build it from source with `npx expo run:ios`.
 
 ## Project layout
 
@@ -190,7 +197,9 @@ Android widgets can't use the microphone themselves, so the mic button opens the
 
 ## Installing the Android APK
 
-1. Build it (needs Android Studio's SDK and JDK 17–21):
+**Quickest:** download [Ledgerly-1.0.0.apk](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.0/Ledgerly-1.0.0.apk) from the [latest release](https://github.com/kautilya2000/ledgerly/releases/latest) on the phone, then go to step 3.
+
+1. Or build it yourself (needs Android Studio's SDK and JDK 17–21):
    ```bash
    npx expo prebuild --platform android --clean
    ```
