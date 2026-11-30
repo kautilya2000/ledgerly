@@ -188,9 +188,15 @@ For Groq, set `LLM_PROVIDER=groq GROQ_API_KEY=…` instead. You can override the
 
 On a phone's first visit to Home, a short spotlight tour points out the balance card, the Personal/Family switch, quick add, the Jarvis orb, Analytics, Reports and Profile. **Skip tour** is available on every step. Replay it from **Profile → Replay guided tour**.
 
+## Android Auto
+
+**Profile → Log from Android Auto** keeps a “Jarvis” conversation in your notifications. In the car, open it and reply by voice, e.g. “50 dollars at Sam’s Club for fuel”: Jarvis saves it straight away and the car reads back “Logged $50 debit at Sam’s Club under Fuel”. Reply “undo” to remove the last one. You can try it from the phone too: reply to the Jarvis notification.
+
+It's a standard messaging notification with a voice-reply action (`modules/car-jarvis`); the reply runs a background task that parses and saves it (`src/services/quickLog.ts`). Because Ledgerly isn't on Google Play, Android Auto only shows its messages after a one-time switch: Android Auto settings → tap **Version** 10 times → ⋮ → **Developer settings** → enable **Unknown sources**.
+
 ## Android home-screen widget
 
-**Profile → Add Jarvis mic to home screen** pins a one-cell mic icon, the same size as an app icon, using Android's pinned-shortcut API (`modules/home-shortcut`). Tapping it opens Jarvis already listening. Some phones (vivo, Xiaomi) block this until you allow **Home screen shortcuts** for Ledgerly in Settings → Apps → Ledgerly → Permissions.
+**Profile → Add Jarvis mic to home screen** pins a one-cell mic icon, the same size as an app icon, using Android's pinned-shortcut API (`modules/home-shortcut`). Tapping it opens a small Jarvis card **over the home screen** (not the full app): it listens, saves the entry and closes itself. The card shows only what you said and the entry being saved, so it works without the biometric unlock (`src/quick-capture/`, `plugins/withQuickCapture.js`). Some phones (vivo, Xiaomi) block this until you allow **Home screen shortcuts** for Ledgerly in Settings → Apps → Ledgerly → Permissions.
 
 There's also a home-screen widget: long-press the home screen → **Widgets** → **Ledgerly** → **Hey Jarvis**. It asks for one cell, but some launchers (vivo's included) give every third-party widget at least 2×2 cells, which is why the pinned shortcut exists.
 

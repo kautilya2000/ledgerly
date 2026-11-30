@@ -9,6 +9,7 @@ import {
   Fingerprint,
   KeyRound,
   LogOut,
+  Car,
   Mic,
   Palette,
   PencilLine,
@@ -25,7 +26,9 @@ import { MemberStack } from '@/components/household/MemberStack';
 import { Avatar, Card, InlineMessage, ListRow, Screen, SegmentedControl, Text } from '@/components/ui';
 import { flagEmoji, getCountry } from '@/constants/countries';
 import { getJarvisLanguage, JARVIS_LANGUAGES, type JarvisLanguageCode } from '@/constants/jarvisLanguages';
+import { isCarJarvisAvailable, startCarConversation, stopCarConversation } from '@/services/carJarvis';
 import { canPinJarvisShortcut, pinJarvisShortcut } from '@/services/homeShortcut';
+import { requestNotificationPermission } from '@/services/notifications';
 import { prepareTranslation } from '@/services/translate';
 import { toast } from '@/stores/toastStore';
 import { getCurrency } from '@/constants/currencies';
@@ -72,6 +75,31 @@ export default function ProfileScreen() {
   const [preparingLanguage, setPreparingLanguage] = useState(false);
   const wakeWordEnabled = useDeviceSettingsStore((s) => s.wakeWordEnabled);
   const setWakeWordEnabled = useDeviceSettingsStore((s) => s.setWakeWordEnabled);
+
+  const carEnabled = useDeviceSettingsStore((s) => s.carConversationEnabled);
+  const setCarEnabled = useDeviceSettingsStore((s) => s.setCarConversationEnabled);
+
+  const toggleCar = async (on: boolean) => {
+    if (!on) {
+      setCarEnabled(false);
+      await stopCarConversation().catch(() => undefined);
+      return;
+    }
+    if (!(await requestNotificationPermission())) {
+      Alert.alert(
+        'Notifications needed',
+        'Allow notifications for Ledgerly so Jarvis can talk to you in Android Auto.',
+      );
+      return;
+    }
+    setCarEnabled(true);
+    await startCarConversation().catch(() => undefined);
+    toast.show({
+      durationMs: 9000,
+      message:
+        'Jarvis is ready for Android Auto. In the car, open the Jarvis message and reply with an expense. First time only: in Android Auto settings, tap Version 10 times, then ⋮ → Developer settings → Unknown sources.',
+    });
+  };
 
   const [canPinShortcut, setCanPinShortcut] = useState(false);
   useEffect(() => {
@@ -304,6 +332,15 @@ export default function ProfileScreen() {
               switchValue={wakeWordEnabled}
               onSwitchChange={(v) => void toggleWakeWord(v)}
             />
+            {isCarJarvisAvailable ? (
+              <ListRow
+                title="Log from Android Auto"
+                subtitle="Keeps a “Jarvis” conversation in your notifications. In the car, reply to it by voice to log an expense; Jarvis reads back what it saved."
+                icon={<Car size={18} color={colors.accent} />}
+                switchValue={carEnabled}
+                onSwitchChange={(v) => void toggleCar(v)}
+              />
+            ) : null}
             {canPinShortcut ? (
               <ListRow
                 title="Add Jarvis mic to home screen"

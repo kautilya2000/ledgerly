@@ -25,7 +25,14 @@ function isPreference(value: unknown): value is ThemePreference {
   return value === 'dark' || value === 'light' || value === 'system';
 }
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
+export function ThemeProvider({
+  children,
+  paintWindow = true,
+}: {
+  children: ReactNode;
+  /** Paint the native window with the theme background. Off for the see-through home-screen Jarvis card. */
+  paintWindow?: boolean;
+}) {
   const systemScheme = useColorScheme();
   const [preference, setPreferenceState] = useState<ThemePreference>(DEFAULT_PREFERENCE);
   const [ready, setReady] = useState(false);
@@ -57,8 +64,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   // Keep the native root view (behind screens / during transitions) in sync.
   useEffect(() => {
-    SystemUI.setBackgroundColorAsync(theme.colors.background).catch(() => undefined);
-  }, [theme]);
+    if (paintWindow) SystemUI.setBackgroundColorAsync(theme.colors.background).catch(() => undefined);
+  }, [theme, paintWindow]);
 
   const value = useMemo(() => ({ theme, preference, setPreference, ready }), [theme, preference, setPreference, ready]);
 

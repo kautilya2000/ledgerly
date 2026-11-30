@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Voice replies from the Jarvis conversation (Android Auto or the phone). -->
+    <receiver android:name="expo.modules.carjarvis.CarReplyReceiver" android:exported="false" />
+    <!-- Runs the "LedgerlyCarReply" JS task that parses and saves the reply. -->
+    <service android:name="expo.modules.carjarvis.CarReplyTaskService" android:exported="false" />
+    <!-- Tells Android Auto this app posts messaging notifications it can read aloud and reply to. -->
+    <meta-data
+        android:name="com.google.android.gms.car.application"
+        android:resource="@xml/automotive_app_desc" />
+  </application>
+</manifest>

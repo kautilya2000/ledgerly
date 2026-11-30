@@ -14,8 +14,10 @@ interface DeviceSettingsState {
   relockAfterSeconds: number;
   /** Hands-free "Hey Jarvis" listening while the app is open. */
   wakeWordEnabled: boolean;
-  /** Language Jarvis listens in (English or Telugu). */
+  /** Language Jarvis listens in (English, Telugu or Hindi). */
   jarvisLanguage: JarvisLanguageCode;
+  /** Android Auto: keep the "Jarvis" conversation posted so expenses can be logged from the car. */
+  carConversationEnabled: boolean;
   /** Runtime only: the biometric lock screen is showing (nothing may listen or render data). */
   appLocked: boolean;
   hydrated: boolean;
@@ -24,6 +26,7 @@ interface DeviceSettingsState {
   setRelockAfterSeconds: (seconds: number) => void;
   setWakeWordEnabled: (enabled: boolean) => void;
   setJarvisLanguage: (language: JarvisLanguageCode) => void;
+  setCarConversationEnabled: (enabled: boolean) => void;
   setAppLocked: (locked: boolean) => void;
   resetForSignOut: () => void;
 }
@@ -42,6 +45,7 @@ export const useDeviceSettingsStore = create<DeviceSettingsState>()(
       relockAfterSeconds: 60,
       wakeWordEnabled: false,
       jarvisLanguage: 'en',
+      carConversationEnabled: false,
       appLocked: false,
       hydrated: false,
 
@@ -49,18 +53,27 @@ export const useDeviceSettingsStore = create<DeviceSettingsState>()(
       setRelockAfterSeconds: (relockAfterSeconds) => set({ relockAfterSeconds }),
       setWakeWordEnabled: (wakeWordEnabled) => set({ wakeWordEnabled }),
       setJarvisLanguage: (jarvisLanguage) => set({ jarvisLanguage }),
+      setCarConversationEnabled: (carConversationEnabled) => set({ carConversationEnabled }),
       setAppLocked: (appLocked) => set({ appLocked }),
       // A different person may sign in next on this device.
-      resetForSignOut: () => set({ biometricLockEnabled: false, wakeWordEnabled: false }),
+      resetForSignOut: () =>
+        set({ biometricLockEnabled: false, wakeWordEnabled: false, carConversationEnabled: false }),
     }),
     {
       name: 'ledgerly.device-settings',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ biometricLockEnabled, relockAfterSeconds, wakeWordEnabled, jarvisLanguage }) => ({
+      partialize: ({
         biometricLockEnabled,
         relockAfterSeconds,
         wakeWordEnabled,
         jarvisLanguage,
+        carConversationEnabled,
+      }) => ({
+        biometricLockEnabled,
+        relockAfterSeconds,
+        wakeWordEnabled,
+        jarvisLanguage,
+        carConversationEnabled,
       }),
       onRehydrateStorage: () => () => {
         useDeviceSettingsStore.setState({ hydrated: true });

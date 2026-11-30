@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-/** Deep link the widget opens (handled by app/(app)/shortcut.tsx). */
+/** The widget opens the Jarvis card over the home screen (QuickCaptureActivity, plugins/withQuickCapture.js). */
 export const WIDGET_LINKS = {
-  jarvis: 'ledgerly://shortcut?feature=jarvis',
+  jarvis: 'ledgerly-capture://jarvis',
 } as const;
 
 export const WIDGET_NAME = 'VoiceLog';

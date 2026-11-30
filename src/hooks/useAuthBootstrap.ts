@@ -7,6 +7,7 @@ import { useHouseholdStore } from '@/stores/householdStore';
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useStatementStore } from '@/stores/statementStore';
+import { stopCarConversation } from '@/services/carJarvis';
 import { cancelMonthlyStatementReminder } from '@/services/notifications';
 
 /**
@@ -40,6 +41,7 @@ export function useAuthBootstrap() {
         useStatementStore.getState().reset();
         // The next person to sign in on this device shouldn't get this account's reminders.
         void cancelMonthlyStatementReminder();
+        void stopCarConversation().catch(() => undefined);
         useDeviceSettingsStore.getState().resetForSignOut();
       }
       setSession(session);

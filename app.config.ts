@@ -116,6 +116,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/withSyncedGroupPodfileFix',
     // Android launcher shortcuts + Google Assistant "open app feature".
     './plugins/withAndroidVoiceShortcuts',
+    // Home-screen mic opens a small Jarvis card over the home screen (no full app).
+    './plugins/withQuickCapture',
     // Android home-screen widget: a 1×1 Jarvis mic for one-tap voice logging (no data shown).
     [
       'react-native-android-widget',

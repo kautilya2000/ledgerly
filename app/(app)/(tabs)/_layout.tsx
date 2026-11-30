@@ -7,6 +7,7 @@ import { TourOverlay } from '@/components/tour/TourOverlay';
 import { useLedgerSync } from '@/hooks/useLedgerScope';
 import { useMonthlyStatements } from '@/hooks/useMonthlyStatements';
 import { useWakeWord } from '@/hooks/useWakeWord';
+import { useCarConversationSync } from '@/hooks/useCarConversationSync';
 import { useWidgetSync } from '@/widget/useWidgetSync';
 import { useCategoryStore } from '@/stores/categoryStore';
 import { useTheme } from '@/theme';
@@ -20,9 +21,13 @@ export default function TabsLayout() {
   const { listening } = useWakeWord();
   useMonthlyStatements();
   useWidgetSync();
+  useCarConversationSync();
 
   useEffect(() => {
-    void useCategoryStore.getState().load().catch(() => undefined);
+    void useCategoryStore
+      .getState()
+      .load()
+      .catch(() => undefined);
   }, []);
 
   return (

@@ -12,7 +12,8 @@ const native =
 
 /** Drawable written by plugins/withAndroidVoiceShortcuts.js from assets/images/shortcut-jarvis.png. */
 const JARVIS_ICON = 'ledgerly_shortcut_jarvis';
-const JARVIS_URI = 'ledgerly://shortcut?feature=jarvis';
+/** Opens the Jarvis card over the home screen, not the full app (plugins/withQuickCapture.js). */
+const JARVIS_URI = 'ledgerly-capture://jarvis';
 
 /** True if this phone's launcher can pin a shortcut to the home screen. */
 export async function canPinJarvisShortcut(): Promise<boolean> {

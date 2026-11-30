@@ -16,7 +16,7 @@ import { VOICE_AUTO_SAVE_CONFIDENCE } from '@/constants/config';
 import { DEFAULT_CURRENCY } from '@/constants/currencies';
 import { getJarvisLanguage, JARVIS_LANGUAGES } from '@/constants/jarvisLanguages';
 import { categorySlugFromLabel } from '@/domain/categoryEngine';
-import { resolveMerchant } from '@/domain/merchants';
+import { draftFromIntent } from '@/domain/voiceDraft';
 import { confirmReply, loggedReply, NO_AMOUNT_REPLY, NOT_HEARD_REPLY } from '@/domain/voiceReplies';
 import { useLedgerScope } from '@/hooks/useLedgerScope';
 import { useVoiceCapture } from '@/hooks/useVoiceCapture';
@@ -30,33 +30,17 @@ import { useActiveHousehold } from '@/stores/householdStore';
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { radii, spacing, useTheme } from '@/theme';
-import type { ParsedVoiceIntent, Transaction, TransactionDraft } from '@/types/domain';
+import type { ParsedVoiceIntent, Transaction } from '@/types/domain';
 import { formatRelativeDay } from '@/utils/date';
 
 type Phase = 'listening' | 'typing' | 'thinking' | 'confirm' | 'saving' | 'saved' | 'error';
 
-const EXAMPLES = ['“$50 at Sam’s Club for fuel”', '“Salary credited $4,500 from Acme Corp”', '“Spent 20 bucks on lunch yesterday”'];
+const EXAMPLES = [
+  '“$50 at Sam’s Club for fuel”',
+  '“Salary credited $4,500 from Acme Corp”',
+  '“Spent 20 bucks on lunch yesterday”',
+];
 const AUTO_CLOSE_MS = 4500;
-
-function draftFrom(intent: ParsedVoiceIntent, transcript: string, share: boolean, clientRef: string): TransactionDraft {
-  const resolved = intent.type === 'debit' ? resolveMerchant(intent.merchant) : null;
-  return {
-    type: intent.type,
-    amount: intent.amount,
-    categorySlug: categorySlugFromLabel(intent.type, intent.category),
-    merchant: intent.type === 'debit' ? (resolved?.name ?? intent.merchant) : null,
-    merchantDomain: resolved?.domain ?? null,
-    source: intent.type === 'credit' ? intent.merchant : null,
-    paymentMethod: intent.type === 'debit' ? (intent.paymentMethod ?? null) : null,
-    notes: intent.notes ?? null,
-    transactionDate: intent.date,
-    createdVia: 'voice',
-    shareWithHousehold: share,
-    voiceTranscript: transcript.slice(0, 1000),
-    parseConfidence: Math.round(intent.confidence * 100) / 100,
-    clientRef,
-  };
-}
 
 /**
  * "Hey Jarvis" voice sheet. Listens, transcribes live, parses the command
@@ -108,7 +92,7 @@ export default function JarvisScreen() {
     async (value: ParsedVoiceIntent, transcript: string) => {
       setPhase('saving');
       try {
-        const tx = await saveTransaction(draftFrom(value, transcript, share, clientRef.current), {
+        const tx = await saveTransaction(draftFromIntent(value, transcript, share, clientRef.current), {
           household: household ? { id: household.id, currency: household.currency } : null,
           currency,
         });
@@ -145,7 +129,11 @@ export default function JarvisScreen() {
       if (!result.ok) {
         setIntent(null);
         const reply =
-          result.reason === 'translate-failed' ? result.message : result.reason === 'empty' ? NOT_HEARD_REPLY : NO_AMOUNT_REPLY;
+          result.reason === 'translate-failed'
+            ? result.message
+            : result.reason === 'empty'
+              ? NOT_HEARD_REPLY
+              : NO_AMOUNT_REPLY;
         setMessage(reply);
         setPhase('error');
         say(result.reason === 'translate-failed' ? 'Sorry, I couldn’t translate that.' : reply);
@@ -270,7 +258,11 @@ export default function JarvisScreen() {
         accessibilityRole="button"
         accessibilityLabel="Close Jarvis"
       />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1, justifyContent: 'flex-end' }}
+        pointerEvents="box-none"
+      >
         <Animated.View
           entering={FadeInDown.springify().damping(20)}
           accessibilityViewIsModal
@@ -294,7 +286,10 @@ export default function JarvisScreen() {
               </Text>
               <Pressable
                 onPress={() => {
-                  const next = JARVIS_LANGUAGES[(JARVIS_LANGUAGES.findIndex((l) => l.code === language.code) + 1) % JARVIS_LANGUAGES.length]!;
+                  const next =
+                    JARVIS_LANGUAGES[
+                      (JARVIS_LANGUAGES.findIndex((l) => l.code === language.code) + 1) % JARVIS_LANGUAGES.length
+                    ]!;
                   setLanguageCode(next.code);
                   if (phase === 'listening' || phase === 'error') {
                     capture.cancel();
@@ -335,8 +330,17 @@ export default function JarvisScreen() {
             {(phase === 'listening' || phase === 'thinking') && (
               <View style={{ gap: spacing.md }}>
                 <VoiceWaveform level={capture.level} active={listening} />
-                <Text variant="body" color={capture.transcript || heard ? 'textPrimary' : 'textTertiary'} style={{ minHeight: 44 }} accessibilityLiveRegion="polite">
-                  {capture.transcript || heard || (phase === 'listening' ? `Try ${language.code === 'en' ? EXAMPLES[Math.floor(Date.now() / 4000) % EXAMPLES.length] : language.example}` : '')}
+                <Text
+                  variant="body"
+                  color={capture.transcript || heard ? 'textPrimary' : 'textTertiary'}
+                  style={{ minHeight: 44 }}
+                  accessibilityLiveRegion="polite"
+                >
+                  {capture.transcript ||
+                    heard ||
+                    (phase === 'listening'
+                      ? `Try ${language.code === 'en' ? EXAMPLES[Math.floor(Date.now() / 4000) % EXAMPLES.length] : language.example}`
+                      : '')}
                 </Text>
                 {phase === 'thinking' ? (
                   <View style={{ gap: spacing.sm, alignItems: 'center' }}>
@@ -349,8 +353,21 @@ export default function JarvisScreen() {
                   </View>
                 ) : (
                   <View style={{ flexDirection: 'row', gap: spacing.md }}>
-                    <Button label="Type instead" variant="secondary" size="md" icon={<Keyboard size={18} color={colors.textPrimary} />} onPress={typeInstead} style={{ flex: 1 }} />
-                    <Button label="Done" size="md" onPress={capture.finish} disabled={!capture.transcript} style={{ flex: 1 }} />
+                    <Button
+                      label="Type instead"
+                      variant="secondary"
+                      size="md"
+                      icon={<Keyboard size={18} color={colors.textPrimary} />}
+                      onPress={typeInstead}
+                      style={{ flex: 1 }}
+                    />
+                    <Button
+                      label="Done"
+                      size="md"
+                      onPress={capture.finish}
+                      disabled={!capture.transcript}
+                      style={{ flex: 1 }}
+                    />
                   </View>
                 )}
               </View>
@@ -368,7 +385,14 @@ export default function JarvisScreen() {
                   onSubmitEditing={() => typed.trim() && void handleTranscript(typed.trim())}
                 />
                 <View style={{ flexDirection: 'row', gap: spacing.md }}>
-                  <Button label="Speak" variant="secondary" size="md" icon={<Mic size={18} color={colors.textPrimary} />} onPress={listenAgain} style={{ flex: 1 }} />
+                  <Button
+                    label="Speak"
+                    variant="secondary"
+                    size="md"
+                    icon={<Mic size={18} color={colors.textPrimary} />}
+                    onPress={listenAgain}
+                    style={{ flex: 1 }}
+                  />
                   <Button
                     label="Send"
                     size="md"
@@ -382,7 +406,11 @@ export default function JarvisScreen() {
             )}
 
             {(phase === 'confirm' || phase === 'saving' || phase === 'saved') && intent ? (
-              <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={{ gap: spacing.lg }}>
+              <Animated.View
+                entering={FadeIn.duration(180)}
+                exiting={FadeOut.duration(120)}
+                style={{ gap: spacing.lg }}
+              >
                 <View
                   style={{
                     flexDirection: 'row',
@@ -393,7 +421,12 @@ export default function JarvisScreen() {
                     backgroundColor: intent.type === 'credit' ? colors.creditSurface : colors.debitSurface,
                   }}
                 >
-                  <CategoryIconEngine type={intent.type} categorySlug={categorySlugFromLabel(intent.type, intent.category)} merchant={intent.merchant} size={48} />
+                  <CategoryIconEngine
+                    type={intent.type}
+                    categorySlug={categorySlugFromLabel(intent.type, intent.category)}
+                    merchant={intent.merchant}
+                    size={48}
+                  />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text variant="bodyStrong" numberOfLines={1}>
                       {intent.merchant ?? intent.category}
@@ -403,11 +436,17 @@ export default function JarvisScreen() {
                       {share && household ? ` · ${household.name}` : ''}
                     </Text>
                   </View>
-                  <Money amount={intent.amount} currency={saved?.currency ?? currency} type={intent.type} size="title" />
+                  <Money
+                    amount={intent.amount}
+                    currency={saved?.currency ?? currency}
+                    type={intent.type}
+                    size="title"
+                  />
                 </View>
                 {heard ? (
                   <Text variant="caption" color="textTertiary" numberOfLines={3}>
-                    “{heard}”{translation ? ` → “${translation}”` : ''} · {source === 'llm' ? 'AI parsed' : translation ? 'translated on device' : 'parsed on device'}
+                    “{heard}”{translation ? ` → “${translation}”` : ''} ·{' '}
+                    {source === 'llm' ? 'AI parsed' : translation ? 'translated on device' : 'parsed on device'}
                   </Text>
                 ) : null}
 
@@ -420,16 +459,44 @@ export default function JarvisScreen() {
                       fullWidth
                     />
                     <View style={{ flexDirection: 'row', gap: spacing.md }}>
-                      <Button label="Edit" variant="secondary" size="md" icon={<PencilLine size={18} color={colors.textPrimary} />} onPress={openEditor} style={{ flex: 1 }} />
-                      <Button label="Retry" variant="secondary" size="md" icon={<RotateCcw size={18} color={colors.textPrimary} />} onPress={listenAgain} style={{ flex: 1 }} />
+                      <Button
+                        label="Edit"
+                        variant="secondary"
+                        size="md"
+                        icon={<PencilLine size={18} color={colors.textPrimary} />}
+                        onPress={openEditor}
+                        style={{ flex: 1 }}
+                      />
+                      <Button
+                        label="Retry"
+                        variant="secondary"
+                        size="md"
+                        icon={<RotateCcw size={18} color={colors.textPrimary} />}
+                        onPress={listenAgain}
+                        style={{ flex: 1 }}
+                      />
                     </View>
                   </View>
                 ) : phase === 'saving' ? (
                   <ActivityIndicator color={colors.accent} />
                 ) : (
                   <View style={{ flexDirection: 'row', gap: spacing.md }}>
-                    <Button label="Undo" variant="secondary" size="md" icon={<Undo2 size={18} color={colors.textPrimary} />} onPress={undo} style={{ flex: 1 }} />
-                    <Button label="Edit" variant="secondary" size="md" icon={<PencilLine size={18} color={colors.textPrimary} />} onPress={openEditor} style={{ flex: 1 }} />
+                    <Button
+                      label="Undo"
+                      variant="secondary"
+                      size="md"
+                      icon={<Undo2 size={18} color={colors.textPrimary} />}
+                      onPress={undo}
+                      style={{ flex: 1 }}
+                    />
+                    <Button
+                      label="Edit"
+                      variant="secondary"
+                      size="md"
+                      icon={<PencilLine size={18} color={colors.textPrimary} />}
+                      onPress={openEditor}
+                      style={{ flex: 1 }}
+                    />
                     <Button label="Done" size="md" onPress={close} style={{ flex: 1 }} />
                   </View>
                 )}
@@ -445,8 +512,21 @@ export default function JarvisScreen() {
                   </Text>
                 ) : null}
                 <View style={{ flexDirection: 'row', gap: spacing.md }}>
-                  <Button label="Try again" size="md" icon={<Mic size={18} color={colors.textOnAccent} />} onPress={listenAgain} style={{ flex: 1 }} />
-                  <Button label="Type it" variant="secondary" size="md" icon={<Keyboard size={18} color={colors.textPrimary} />} onPress={typeInstead} style={{ flex: 1 }} />
+                  <Button
+                    label="Try again"
+                    size="md"
+                    icon={<Mic size={18} color={colors.textOnAccent} />}
+                    onPress={listenAgain}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    label="Type it"
+                    variant="secondary"
+                    size="md"
+                    icon={<Keyboard size={18} color={colors.textPrimary} />}
+                    onPress={typeInstead}
+                    style={{ flex: 1 }}
+                  />
                 </View>
                 <Button label="Use the form instead" variant="ghost" onPress={openEditor} />
               </View>
