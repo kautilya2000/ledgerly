@@ -244,4 +244,36 @@ describe('Supabase schema (PGlite)', () => {
     const family = (await as(ALEX, `select * from get_period_summary('2026-11-01', '2026-11-30', $1)`, [householdId])).rows[0];
     assert.equal(num(family.total_debit), 109.9);
   });
+
+  test('clear expenses: entries shared with a household you left block a plain bulk update', async () => {
+    // Max left the household above; his shared entries still point at it, so
+    // the update policy's WITH CHECK rejects the whole statement.
+    await assert.rejects(
+      as(MAX, `update transactions set deleted_at = now() where user_id = $1 and type = 'debit' and deleted_at is null`, [MAX]),
+      /row-level security/,
+    );
+  });
+
+  test('clear expenses: two-step clear (as the app does it) clears everything and undo restores it', async () => {
+    const ts = '2026-11-30T12:00:00.000Z';
+    const live = `select count(*)::int n from transactions where user_id = $1 and type = 'debit' and deleted_at is null`;
+    const credits = `select count(*)::int n from transactions where user_id = $1 and type = 'credit' and deleted_at is null`;
+    const before = (await as(MAX, live, [MAX])).rows[0].n;
+    const creditsBefore = (await as(MAX, credits, [MAX])).rows[0].n;
+    assert.ok(before > 0);
+    const memberships = (await as(MAX, `select household_id from household_members where user_id = $1`, [MAX])).rows;
+    assert.equal(memberships.length, 0); // he left
+    // 1) personal entries + households he's still in (none)
+    await as(MAX, `update transactions set deleted_at = $2 where user_id = $1 and type = 'debit' and deleted_at is null and household_id is null`, [MAX, ts]);
+    // 2) shared with households he left: unlink while clearing
+    await as(MAX, `update transactions set deleted_at = $2, household_id = null where user_id = $1 and type = 'debit' and deleted_at is null and household_id is not null`, [MAX, ts]);
+    assert.equal((await as(MAX, live, [MAX])).rows[0].n, 0);
+    assert.equal((await as(MAX, credits, [MAX])).rows[0].n, creditsBefore); // income kept
+    // Undo by batch timestamp brings them all back.
+    const restored = await as(MAX, `update transactions set deleted_at = null where user_id = $1 and deleted_at = $2 returning id`, [MAX, ts]);
+    assert.equal(restored.rows.length, before);
+    assert.equal((await as(MAX, live, [MAX])).rows[0].n, before);
+    // Nobody else can clear Max's entries.
+    assert.equal((await as(EVE, `update transactions set deleted_at = $2 where user_id = $1 returning id`, [MAX, ts])).rows.length, 0);
+  });
 });

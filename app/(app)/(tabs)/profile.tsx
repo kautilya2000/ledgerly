@@ -17,6 +17,7 @@ import {
   ScanFace,
   Smartphone,
   Ticket,
+  Trash2,
   UsersRound,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -29,6 +30,11 @@ import { getJarvisLanguage, JARVIS_LANGUAGES, type JarvisLanguageCode } from '@/
 import { isCarJarvisAvailable, startCarConversation, stopCarConversation } from '@/services/carJarvis';
 import { canPinJarvisShortcut, pinJarvisShortcut } from '@/services/homeShortcut';
 import { requestNotificationPermission } from '@/services/notifications';
+import { toAppError } from '@/services/errors';
+import { clearMyExpenses, undoClearExpenses, type ClearPeriod } from '@/services/transactions';
+import { useLedgerStore } from '@/stores/ledgerStore';
+import { format } from 'date-fns';
+import { currentMonthRange } from '@/utils/date';
 import { prepareTranslation } from '@/services/translate';
 import { toast } from '@/stores/toastStore';
 import { getCurrency } from '@/constants/currencies';
@@ -183,6 +189,84 @@ export default function ProfileScreen() {
       toast.error(
         `Couldn’t download the ${lang.englishName} pack. It will retry on your first command (needs internet).`,
       );
+  };
+
+  // --- Clear expenses ---------------------------------------------------------
+  const [clearing, setClearing] = useState(false);
+  const monthName = format(new Date(), 'MMMM');
+
+  const runClear = async (period: ClearPeriod) => {
+    const userId = user?.id;
+    if (!userId || clearing) return;
+    setClearing(true);
+    try {
+      const { count, batch } = await clearMyExpenses(userId, period, period === 'month' ? currentMonthRange() : null);
+      useLedgerStore.getState().invalidate();
+      if (count === 0) {
+        toast.show({ message: period === 'month' ? `No expenses to clear in ${monthName}.` : 'No expenses to clear.' });
+        return;
+      }
+      toast.show({
+        message: `Cleared ${count} ${count === 1 ? 'expense' : 'expenses'}.`,
+        durationMs: 10000,
+        action: {
+          label: 'Undo',
+          onPress: () => {
+            undoClearExpenses(userId, batch)
+              .then(() => {
+                useLedgerStore.getState().invalidate();
+                toast.success('Expenses restored.');
+              })
+              .catch((e: unknown) => toast.error(toAppError(e).message));
+          },
+        },
+      });
+    } catch (e) {
+      Alert.alert('Couldn’t clear expenses', toAppError(e).message);
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  const NOT_AFFECTED =
+    'Your income, your family members’ entries and statements you’ve already downloaded aren’t affected. You can undo right after.';
+
+  const confirmClear = (period: ClearPeriod) => {
+    if (period === 'month') {
+      Alert.alert(
+        `Clear ${monthName}’s expenses?`,
+        `Every expense you logged in ${monthName} will be removed, including ones shared with your family (they’ll disappear from the family view too). ${NOT_AFFECTED}`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Clear expenses', style: 'destructive', onPress: () => void runClear('month') },
+        ],
+      );
+      return;
+    }
+    Alert.alert(
+      'Clear all your expenses?',
+      `Every expense you’ve ever logged will be removed, including ones shared with your family (they’ll disappear from the family view too). ${NOT_AFFECTED}`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          style: 'destructive',
+          onPress: () =>
+            Alert.alert('Are you sure?', 'This clears all of your expenses, not just this month’s.', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Clear everything', style: 'destructive', onPress: () => void runClear('all') },
+            ]),
+        },
+      ],
+    );
+  };
+
+  const chooseClear = () => {
+    Alert.alert('Clear expenses', 'Which expenses do you want to clear? Your income stays.', [
+      { text: `This month (${monthName})`, onPress: () => confirmClear('month') },
+      { text: 'All time', style: 'destructive', onPress: () => confirmClear('all') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   };
 
   const confirmSignOut = () => {
@@ -492,6 +576,27 @@ export default function ProfileScreen() {
             <ListRow title="Design system preview" onPress={() => router.push('/design-system')} isLast />
           </Card>
         ) : null}
+
+        {/* Your data */}
+        <View>
+          <SectionTitle>Your data</SectionTitle>
+          <Card padding="none">
+            <ListRow
+              title="Clear expenses"
+              subtitle={
+                clearing
+                  ? 'Clearing…'
+                  : 'Remove the expenses you logged, this month or all time. Income is kept, and you can undo right after.'
+              }
+              icon={<Trash2 size={18} color={colors.danger} />}
+              iconBackground={colors.debitSurface}
+              destructive
+              disabled={clearing}
+              onPress={chooseClear}
+              isLast
+            />
+          </Card>
+        </View>
 
         <Card padding="none">
           <ListRow

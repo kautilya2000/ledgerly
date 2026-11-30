@@ -8,8 +8,7 @@ import { toAppError } from './errors';
 /** Which ledger rows a query covers. */
 export type LedgerScope = { kind: 'personal'; userId: string } | { kind: 'household'; householdId: string };
 
-const TX_SELECT =
-  '*, category:categories(id, slug, name, icon, color, type), author:profiles(id, full_name)' as const;
+const TX_SELECT = '*, category:categories(id, slug, name, icon, color, type), author:profiles(id, full_name)' as const;
 
 function normalize(row: unknown): Transaction {
   const t = row as Transaction;
@@ -37,7 +36,8 @@ export async function listTransactions(scope: LedgerScope, options: ListOptions 
   let query = supabase.from('transactions').select(TX_SELECT).is('deleted_at', null);
 
   query = scope.kind === 'personal' ? query.eq('user_id', scope.userId) : query.eq('household_id', scope.householdId);
-  if (options.range) query = query.gte('transaction_date', options.range.start).lte('transaction_date', options.range.end);
+  if (options.range)
+    query = query.gte('transaction_date', options.range.start).lte('transaction_date', options.range.end);
   if (options.type) query = query.eq('type', options.type);
 
   const search = options.search?.trim().replace(/[%_,()]/g, ' ');
@@ -101,6 +101,77 @@ export async function softDeleteTransaction(id: string): Promise<void> {
 export async function restoreTransaction(id: string): Promise<void> {
   const { error } = await supabase.from('transactions').update({ deleted_at: null }).eq('id', id);
   if (error) throw toAppError(error);
+}
+
+export type ClearPeriod = 'month' | 'all';
+
+/**
+ * Profile → Clear expenses. Soft-deletes every expense (debit) the user logged,
+ * this month or all time, as one batch stamped with the same `deleted_at`, so
+ * [undoClearExpenses] can bring the whole batch back. Income is kept, and RLS
+ * limits it to the user's own rows (never family members' entries).
+ *
+ * Two statements because of the update policy's WITH CHECK: entries still
+ * shared with a household the user has left would make a single bulk update
+ * fail as a whole. Those are unlinked from that household while being cleared
+ * (tests/schema.test.mjs covers both cases).
+ */
+export async function clearMyExpenses(
+  userId: string,
+  period: ClearPeriod,
+  range: DateRange | null,
+): Promise<{ count: number; batch: string }> {
+  const batch = new Date().toISOString();
+  const { data: memberRows, error: memberError } = await supabase
+    .from('household_members')
+    .select('household_id')
+    .eq('user_id', userId);
+  if (memberError) throw toAppError(memberError);
+  const memberships = (memberRows ?? []).map((r) => r.household_id);
+  const inMemberships = `(${memberships.join(',')})`;
+  const from = period === 'month' && range ? range.start : null;
+  const to = period === 'month' && range ? range.end : null;
+
+  // 1) Personal entries and entries shared with households the user is still in.
+  let current = supabase
+    .from('transactions')
+    .update({ deleted_at: batch }, { count: 'exact' })
+    .eq('user_id', userId)
+    .eq('type', 'debit')
+    .is('deleted_at', null);
+  if (from && to) current = current.gte('transaction_date', from).lte('transaction_date', to);
+  current =
+    memberships.length > 0
+      ? current.or(`household_id.is.null,household_id.in.${inMemberships}`)
+      : current.is('household_id', null);
+  const first = await current;
+  if (first.error) throw toAppError(first.error);
+
+  // 2) Entries still shared with a household the user has left: unlink while clearing.
+  let left = supabase
+    .from('transactions')
+    .update({ deleted_at: batch, household_id: null }, { count: 'exact' })
+    .eq('user_id', userId)
+    .eq('type', 'debit')
+    .is('deleted_at', null)
+    .not('household_id', 'is', null);
+  if (from && to) left = left.gte('transaction_date', from).lte('transaction_date', to);
+  if (memberships.length > 0) left = left.not('household_id', 'in', inMemberships);
+  const second = await left;
+  if (second.error) throw toAppError(second.error);
+
+  return { count: (first.count ?? 0) + (second.count ?? 0), batch };
+}
+
+/** Undo [clearMyExpenses]: restore every entry stamped with that batch. */
+export async function undoClearExpenses(userId: string, batch: string): Promise<number> {
+  const { error, count } = await supabase
+    .from('transactions')
+    .update({ deleted_at: null }, { count: 'exact' })
+    .eq('user_id', userId)
+    .eq('deleted_at', batch);
+  if (error) throw toAppError(error);
+  return count ?? 0;
 }
 
 /** Distinct recent merchants/sources, for entry-form suggestions. */
