@@ -7,7 +7,7 @@ Expo (SDK 58, React Native 0.88, TypeScript) app for iOS and Android: debit expe
 
 ## Download
 
-**Android:** [**Download Ledgerly-1.0.4.apk**](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.4/Ledgerly-1.0.4.apk) (87 MB, Android 7.0+). Install notes are on the [release page](https://github.com/kautilya2000/ledgerly/releases/latest), and the steps are under [Installing the Android APK](#installing-the-android-apk) below.
+**Android:** [**Download Ledgerly-1.0.5.apk**](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.5/Ledgerly-1.0.5.apk) (87 MB, Android 7.0+). Install notes are on the [release page](https://github.com/kautilya2000/ledgerly/releases/latest), and the steps are under [Installing the Android APK](#installing-the-android-apk) below.
 
 On first launch the app asks you to connect to your family's free Supabase project: see [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md). iOS has no prebuilt download; build it from source with `npx expo run:ios`.
 
@@ -204,7 +204,7 @@ For privacy the widget shows **no balances, amounts or names**, because anyone h
 
 ## Installing the Android APK
 
-**Quickest:** download [Ledgerly-1.0.4.apk](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.4/Ledgerly-1.0.4.apk) from the [latest release](https://github.com/kautilya2000/ledgerly/releases/latest) on the phone, then go to step 3.
+**Quickest:** download [Ledgerly-1.0.5.apk](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.5/Ledgerly-1.0.5.apk) from the [latest release](https://github.com/kautilya2000/ledgerly/releases/latest) on the phone, then go to step 3.
 
 1. Or build it yourself (needs Android Studio's SDK and JDK 17–21):
    ```bash
