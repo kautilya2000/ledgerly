@@ -190,7 +190,7 @@ On a phone's first visit to Home, a short spotlight tour points out the balance 
 
 ## Android home-screen widget
 
-Long-press the home screen → **Widgets** → **Ledgerly** → **Hey Jarvis**. It's a 2×2 mic icon on a transparent background, with no text: tapping it opens Jarvis already listening.
+Long-press the home screen → **Widgets** → **Ledgerly** → **Hey Jarvis**. It's a mic icon the size of an app icon (one home-screen cell) on a transparent background, with no text: tapping it opens Jarvis already listening.
 
 For privacy the widget shows **no balances, amounts or names**, because anyone holding the phone can see the home screen, and the app keeps no copy of your totals for it. Android widgets can't use the microphone themselves, so the tap opens the app's voice sheet. See `src/widget/`.
 

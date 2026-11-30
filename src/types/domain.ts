@@ -11,7 +11,7 @@ export type MonthlyReport = Tables<'monthly_reports'>;
 /** A ledger row with its category (and author, in the family view) embedded. */
 export type Transaction = Tables<'transactions'> & {
   category: Pick<Category, 'id' | 'slug' | 'name' | 'icon' | 'color' | 'type'>;
-  author?: Pick<Profile, 'id' | 'full_name' | 'avatar_url'> | null;
+  author?: Pick<Profile, 'id' | 'full_name'> | null;
 };
 
 /** Dashboard scope toggle. */

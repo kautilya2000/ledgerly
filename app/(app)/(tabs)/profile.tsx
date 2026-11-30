@@ -1,5 +1,5 @@
-import Constants from "expo-constants";
-import { router } from "expo-router";
+import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import {
   Check,
   AudioLines,
@@ -16,64 +16,33 @@ import {
   Smartphone,
   Ticket,
   UsersRound,
-} from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { Alert, Platform, Pressable, Share, View } from "react-native";
+} from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Platform, Pressable, Share, View } from 'react-native';
 
-import { MemberStack } from "@/components/household/MemberStack";
-import {
-  Avatar,
-  Card,
-  InlineMessage,
-  ListRow,
-  Screen,
-  SegmentedControl,
-  Text,
-} from "@/components/ui";
-import { flagEmoji, getCountry } from "@/constants/countries";
-import {
-  getJarvisLanguage,
-  JARVIS_LANGUAGES,
-  type JarvisLanguageCode,
-} from "@/constants/jarvisLanguages";
-import { prepareTranslation } from "@/services/translate";
-import { toast } from "@/stores/toastStore";
-import { getCurrency } from "@/constants/currencies";
-import { useTourStore } from "@/stores/tourStore";
-import { env } from "@/lib/env";
-import { currentSupabaseConfig } from "@/lib/supabase";
-import { setupLink } from "@/lib/supabaseConfig";
-import { linkedProviders, signOut } from "@/services/auth";
-import {
-  authenticate,
-  getBiometricSupport,
-  type BiometricSupport,
-} from "@/services/biometrics";
-import { formatInviteCode } from "@/services/households";
-import {
-  ensureSpeechPermissions,
-  isSpeechRecognitionAvailable,
-} from "@/services/speech";
-import {
-  RELOCK_OPTIONS,
-  useDeviceSettingsStore,
-} from "@/stores/deviceSettingsStore";
-import { useActiveHousehold, useHouseholdStore } from "@/stores/householdStore";
-import { displayNameOf, useSessionStore } from "@/stores/sessionStore";
-import {
-  spacing,
-  useTheme,
-  useThemeContext,
-  type ThemePreference,
-} from "@/theme";
+import { MemberStack } from '@/components/household/MemberStack';
+import { Avatar, Card, InlineMessage, ListRow, Screen, SegmentedControl, Text } from '@/components/ui';
+import { flagEmoji, getCountry } from '@/constants/countries';
+import { getJarvisLanguage, JARVIS_LANGUAGES, type JarvisLanguageCode } from '@/constants/jarvisLanguages';
+import { prepareTranslation } from '@/services/translate';
+import { toast } from '@/stores/toastStore';
+import { getCurrency } from '@/constants/currencies';
+import { useTourStore } from '@/stores/tourStore';
+import { env } from '@/lib/env';
+import { currentSupabaseConfig } from '@/lib/supabase';
+import { setupLink } from '@/lib/supabaseConfig';
+import { linkedProviders, signOut } from '@/services/auth';
+import { authenticate, getBiometricSupport, type BiometricSupport } from '@/services/biometrics';
+import { formatInviteCode } from '@/services/households';
+import { ensureSpeechPermissions, isSpeechRecognitionAvailable } from '@/services/speech';
+import { RELOCK_OPTIONS, useDeviceSettingsStore } from '@/stores/deviceSettingsStore';
+import { useActiveHousehold, useHouseholdStore } from '@/stores/householdStore';
+import { displayNameOf, useSessionStore } from '@/stores/sessionStore';
+import { spacing, useTheme, useThemeContext, type ThemePreference } from '@/theme';
 
 function SectionTitle({ children }: { children: string }) {
   return (
-    <Text
-      variant="overline"
-      color="textSecondary"
-      style={{ marginBottom: spacing.sm, marginLeft: spacing.xs }}
-    >
+    <Text variant="overline" color="textSecondary" style={{ marginBottom: spacing.sm, marginLeft: spacing.xs }}>
       {children}
     </Text>
   );
@@ -91,12 +60,8 @@ export default function ProfileScreen() {
   const setActiveHousehold = useHouseholdStore((s) => s.setActiveHousehold);
   const active = useActiveHousehold();
 
-  const biometricEnabled = useDeviceSettingsStore(
-    (s) => s.biometricLockEnabled,
-  );
-  const setBiometricEnabled = useDeviceSettingsStore(
-    (s) => s.setBiometricLockEnabled,
-  );
+  const biometricEnabled = useDeviceSettingsStore((s) => s.biometricLockEnabled);
+  const setBiometricEnabled = useDeviceSettingsStore((s) => s.setBiometricLockEnabled);
   const relockAfter = useDeviceSettingsStore((s) => s.relockAfterSeconds);
   const setRelockAfter = useDeviceSettingsStore((s) => s.setRelockAfterSeconds);
   const [biometrics, setBiometrics] = useState<BiometricSupport | null>(null);
@@ -104,9 +69,7 @@ export default function ProfileScreen() {
   const setJarvisLanguage = useDeviceSettingsStore((s) => s.setJarvisLanguage);
   const [preparingLanguage, setPreparingLanguage] = useState(false);
   const wakeWordEnabled = useDeviceSettingsStore((s) => s.wakeWordEnabled);
-  const setWakeWordEnabled = useDeviceSettingsStore(
-    (s) => s.setWakeWordEnabled,
-  );
+  const setWakeWordEnabled = useDeviceSettingsStore((s) => s.setWakeWordEnabled);
 
   useEffect(() => {
     getBiometricSupport()
@@ -116,10 +79,10 @@ export default function ProfileScreen() {
 
   const name = displayNameOf(profile, user);
   const providers = linkedProviders(session);
-  const hasPassword = providers.includes("email");
+  const hasPassword = providers.includes('email');
   const currency = getCurrency(profile?.currency);
   const country = getCountry(profile?.country);
-  const BiometricIcon = biometrics?.kind === "face" ? ScanFace : Fingerprint;
+  const BiometricIcon = biometrics?.kind === 'face' ? ScanFace : Fingerprint;
 
   const toggleBiometrics = async (next: boolean) => {
     if (!next) {
@@ -128,8 +91,8 @@ export default function ProfileScreen() {
     }
     if (!biometrics?.available) {
       Alert.alert(
-        `${biometrics?.label ?? "Biometrics"} not set up`,
-        `Set up ${biometrics?.label ?? "Face ID or fingerprint"} in your device settings first, then turn on the app lock.`,
+        `${biometrics?.label ?? 'Biometrics'} not set up`,
+        `Set up ${biometrics?.label ?? 'Face ID or fingerprint'} in your device settings first, then turn on the app lock.`,
       );
       return;
     }
@@ -144,24 +107,18 @@ export default function ProfileScreen() {
       return;
     }
     if (!isSpeechRecognitionAvailable()) {
-      Alert.alert(
-        "Not available",
-        "Speech recognition isn’t available on this device.",
-      );
+      Alert.alert('Not available', 'Speech recognition isn’t available on this device.');
       return;
     }
     if (await ensureSpeechPermissions()) setWakeWordEnabled(true);
     else
-      Alert.alert(
-        "Permission needed",
-        "Allow microphone and speech recognition in Settings to use hands-free Jarvis.",
-      );
+      Alert.alert('Permission needed', 'Allow microphone and speech recognition in Settings to use hands-free Jarvis.');
   };
 
   const changeJarvisLanguage = async (code: JarvisLanguageCode) => {
     setJarvisLanguage(code);
     const lang = JARVIS_LANGUAGES.find((l) => l.code === code);
-    if (!lang?.translateFrom || Platform.OS === "web") return;
+    if (!lang?.translateFrom || Platform.OS === 'web') return;
     // Fetch the on-device translation model now so the first command is instant.
     setPreparingLanguage(true);
     toast.show({
@@ -169,10 +126,7 @@ export default function ProfileScreen() {
     });
     const ok = await prepareTranslation(lang.translateFrom);
     setPreparingLanguage(false);
-    if (ok)
-      toast.success(
-        `${lang.englishName} is ready. Jarvis will listen in ${lang.englishName}.`,
-      );
+    if (ok) toast.success(`${lang.englishName} is ready. Jarvis will listen in ${lang.englishName}.`);
     else
       toast.error(
         `Couldn’t download the ${lang.englishName} pack. It will retry on your first command (needs internet).`,
@@ -180,18 +134,14 @@ export default function ProfileScreen() {
   };
 
   const confirmSignOut = () => {
-    Alert.alert(
-      "Sign out?",
-      `You’ll need to sign in again to use ${env.appName} on this device.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Sign out",
-          style: "destructive",
-          onPress: () => void signOut().catch(() => undefined),
-        },
-      ],
-    );
+    Alert.alert('Sign out?', `You’ll need to sign in again to use ${env.appName} on this device.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign out',
+        style: 'destructive',
+        onPress: () => void signOut().catch(() => undefined),
+      },
+    ]);
   };
 
   return (
@@ -203,7 +153,7 @@ export default function ProfileScreen() {
 
         {/* Account */}
         <Pressable
-          onPress={() => router.push("/account/edit")}
+          onPress={() => router.push('/account/edit')}
           accessibilityRole="button"
           accessibilityLabel="Edit profile"
           style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
@@ -211,8 +161,8 @@ export default function ProfileScreen() {
           <Card>
             <View
               style={{
-                flexDirection: "row",
-                alignItems: "center",
+                flexDirection: 'row',
+                alignItems: 'center',
                 gap: spacing.lg,
               }}
             >
@@ -225,22 +175,14 @@ export default function ProfileScreen() {
                   {user?.email}
                 </Text>
                 <Text variant="caption" color="textTertiary">
-                  Signed in with{" "}
-                  {providers
-                    .map((p) =>
-                      p === "google" ? "Google" : p === "email" ? "Email" : p,
-                    )
-                    .join(" + ") || "Email"}
+                  Signed in with{' '}
+                  {providers.map((p) => (p === 'google' ? 'Google' : p === 'email' ? 'Email' : p)).join(' + ') ||
+                    'Email'}
                 </Text>
               </View>
-              <View
-                style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
-              >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <PencilLine size={14} color={colors.accent} />
-                <Text
-                  variant="caption"
-                  style={{ color: colors.accent, fontWeight: "600" }}
-                >
+                <Text variant="caption" style={{ color: colors.accent, fontWeight: '600' }}>
                   Edit
                 </Text>
               </View>
@@ -251,9 +193,7 @@ export default function ProfileScreen() {
         {/* Family */}
         <View>
           <SectionTitle>Family</SectionTitle>
-          {householdError ? (
-            <InlineMessage tone="error" message={householdError} />
-          ) : null}
+          {householdError ? <InlineMessage tone="error" message={householdError} /> : null}
           <Card padding="none">
             {active ? (
               <ListRow
@@ -261,7 +201,7 @@ export default function ProfileScreen() {
                 subtitle={`${active.myRole[0]!.toUpperCase()}${active.myRole.slice(1)} · Invite code ${formatInviteCode(active.invite_code)}`}
                 icon={<UsersRound size={18} color={colors.accent} />}
                 trailing={<MemberStack members={members} size={24} max={3} />}
-                onPress={() => router.push("/household/manage")}
+                onPress={() => router.push('/household/manage')}
               />
             ) : (
               <ListRow
@@ -277,13 +217,11 @@ export default function ProfileScreen() {
                     <ListRow
                       key={h.id}
                       title={`Switch to ${h.name}`}
-                      subtitle={`${h.memberCount} ${h.memberCount === 1 ? "member" : "members"}`}
+                      subtitle={`${h.memberCount} ${h.memberCount === 1 ? 'member' : 'members'}`}
                       icon={<Check size={18} color={colors.textTertiary} />}
                       iconBackground={colors.surfaceMuted}
                       onPress={() =>
-                        void setActiveHousehold(h.id).catch((e: Error) =>
-                          Alert.alert("Couldn’t switch", e.message),
-                        )
+                        void setActiveHousehold(h.id).catch((e: Error) => Alert.alert('Couldn’t switch', e.message))
                       }
                     />
                   ))
@@ -292,13 +230,13 @@ export default function ProfileScreen() {
               title="Create household"
               icon={<Plus size={18} color={colors.credit} />}
               iconBackground={colors.creditSurface}
-              onPress={() => router.push("/household/create")}
+              onPress={() => router.push('/household/create')}
             />
             <ListRow
               title="Join with invite code"
               icon={<Ticket size={18} color={colors.accentSecondary} />}
               iconBackground={colors.surfaceMuted}
-              onPress={() => router.push("/household/join")}
+              onPress={() => router.push('/household/join')}
               isLast
             />
           </Card>
@@ -319,10 +257,10 @@ export default function ProfileScreen() {
             >
               <Text variant="callout">Jarvis language</Text>
               <Text variant="caption" color="textSecondary">
-                {jarvisLanguage === "en"
-                  ? "Jarvis listens in English."
+                {jarvisLanguage === 'en'
+                  ? 'Jarvis listens in English.'
                   : preparingLanguage
-                    ? "Downloading the language pack…"
+                    ? 'Downloading the language pack…'
                     : `Speak in ${getJarvisLanguage(jarvisLanguage).englishName}. Commands are translated to English on your phone, and Jarvis confirms before saving.`}
               </Text>
               <SegmentedControl<JarvisLanguageCode>
@@ -343,13 +281,9 @@ export default function ProfileScreen() {
               onSwitchChange={(v) => void toggleWakeWord(v)}
             />
             <ListRow
-              title={
-                Platform.OS === "ios"
-                  ? "Use with Siri"
-                  : "Use from your home screen"
-              }
+              title={Platform.OS === 'ios' ? 'Use with Siri' : 'Use from your home screen'}
               subtitle={
-                Platform.OS === "ios"
+                Platform.OS === 'ios'
                   ? `Say “Hey Siri, log an expense in ${env.appName}” or “Hey Siri, add income in ${env.appName}”. They also appear in the Shortcuts app.`
                   : `Long-press the ${env.appName} icon for “Log by voice” and “Add expense” shortcuts, or say “Hey Google, open ${env.appName}”.`
               }
@@ -364,20 +298,16 @@ export default function ProfileScreen() {
           <SectionTitle>Security</SectionTitle>
           <Card padding="none">
             <ListRow
-              title={`${biometrics?.label ?? "Biometric"} lock`}
+              title={`${biometrics?.label ?? 'Biometric'} lock`}
               subtitle={
                 biometrics?.notEnrolled
                   ? `Set up ${biometrics.label} in device settings to use this.`
-                  : "Require authentication to open the app."
+                  : 'Require authentication to open the app.'
               }
               icon={<BiometricIcon size={18} color={colors.accent} />}
               switchValue={biometricEnabled}
               onSwitchChange={(v) => void toggleBiometrics(v)}
-              disabled={
-                biometrics !== null &&
-                !biometrics.available &&
-                !biometricEnabled
-              }
+              disabled={biometrics !== null && !biometrics.available && !biometricEnabled}
               isLast={!biometricEnabled && !hasPassword}
             />
             {biometricEnabled ? (
@@ -399,7 +329,7 @@ export default function ProfileScreen() {
                   onChange={(v) => setRelockAfter(Number(v))}
                   segments={RELOCK_OPTIONS.map((o) => ({
                     value: String(o.seconds),
-                    label: o.seconds === 0 ? "Now" : `${o.seconds / 60}m`,
+                    label: o.seconds === 0 ? 'Now' : `${o.seconds / 60}m`,
                   }))}
                 />
               </View>
@@ -408,7 +338,7 @@ export default function ProfileScreen() {
               <ListRow
                 title="Change password"
                 icon={<KeyRound size={18} color={colors.accent} />}
-                onPress={() => router.push("/account/password")}
+                onPress={() => router.push('/account/password')}
                 isLast
               />
             ) : null}
@@ -423,25 +353,21 @@ export default function ProfileScreen() {
               title="Edit profile"
               subtitle="Name and profile photo"
               icon={<PencilLine size={18} color={colors.accent} />}
-              onPress={() => router.push("/account/edit")}
+              onPress={() => router.push('/account/edit')}
             />
             <ListRow
               title="Country & currency"
-              subtitle={
-                country
-                  ? `${flagEmoji(country.code)} ${country.name}`
-                  : "Not set"
-              }
-              value={`${currency.code} ${currency.symbol !== currency.code ? currency.symbol : ""}`.trim()}
+              subtitle={country ? `${flagEmoji(country.code)} ${country.name}` : 'Not set'}
+              value={`${currency.code} ${currency.symbol !== currency.code ? currency.symbol : ''}`.trim()}
               icon={<Coins size={18} color={colors.accent} />}
-              onPress={() => router.push("/settings/country")}
+              onPress={() => router.push('/settings/country')}
             />
             <ListRow
               title="Replay guided tour"
               icon={<Compass size={18} color={colors.accent} />}
               onPress={() => {
                 useTourStore.getState().requestStart();
-                router.navigate("/");
+                router.navigate('/');
               }}
             />
             <View
@@ -453,8 +379,8 @@ export default function ProfileScreen() {
             >
               <View
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
+                  flexDirection: 'row',
+                  alignItems: 'center',
                   gap: spacing.md,
                 }}
               >
@@ -466,9 +392,9 @@ export default function ProfileScreen() {
                 value={preference}
                 onChange={setPreference}
                 segments={[
-                  { value: "dark", label: "Dark" },
-                  { value: "light", label: "Light" },
-                  { value: "system", label: "System" },
+                  { value: 'dark', label: 'Dark' },
+                  { value: 'light', label: 'Light' },
+                  { value: 'system', label: 'System' },
                 ]}
               />
             </View>
@@ -494,11 +420,7 @@ export default function ProfileScreen() {
 
         {__DEV__ ? (
           <Card padding="none">
-            <ListRow
-              title="Design system preview"
-              onPress={() => router.push("/design-system")}
-              isLast
-            />
+            <ListRow title="Design system preview" onPress={() => router.push('/design-system')} isLast />
           </Card>
         ) : null}
 
@@ -514,7 +436,7 @@ export default function ProfileScreen() {
         </Card>
 
         <Text variant="caption" color="textTertiary" align="center">
-          {env.appName} {Constants.expoConfig?.version ?? ""}
+          {env.appName} {Constants.expoConfig?.version ?? ''}
         </Text>
       </View>
     </Screen>

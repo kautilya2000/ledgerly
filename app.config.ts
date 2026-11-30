@@ -116,7 +116,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/withSyncedGroupPodfileFix',
     // Android launcher shortcuts + Google Assistant "open app feature".
     './plugins/withAndroidVoiceShortcuts',
-    // Android home-screen widget: a 2×2 Jarvis mic for one-tap voice logging (no data shown).
+    // Android home-screen widget: a 1×1 Jarvis mic for one-tap voice logging (no data shown).
     [
       'react-native-android-widget',
       {
@@ -125,10 +125,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
             name: 'VoiceLog',
             label: 'Hey Jarvis',
             description: 'Tap to log an expense or income by voice',
-            minWidth: '110dp',
-            minHeight: '110dp',
-            targetCellWidth: 2,
-            targetCellHeight: 2,
+            // One home-screen cell, the same footprint as an app icon.
+            minWidth: '40dp',
+            minHeight: '40dp',
+            targetCellWidth: 1,
+            targetCellHeight: 1,
             resizeMode: 'horizontal|vertical',
             widgetCategory: 'home_screen',
             previewImage: './assets/images/widget-preview.png',

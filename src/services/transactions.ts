@@ -9,7 +9,7 @@ import { toAppError } from './errors';
 export type LedgerScope = { kind: 'personal'; userId: string } | { kind: 'household'; householdId: string };
 
 const TX_SELECT =
-  '*, category:categories(id, slug, name, icon, color, type), author:profiles(id, full_name, avatar_url)' as const;
+  '*, category:categories(id, slug, name, icon, color, type), author:profiles(id, full_name)' as const;
 
 function normalize(row: unknown): Transaction {
   const t = row as Transaction;
