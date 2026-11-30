@@ -1,8 +1,14 @@
 package __PACKAGE__
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import androidx.activity.OnBackPressedCallback
+import androidx.core.content.ContextCompat
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
@@ -15,17 +21,49 @@ import expo.modules.ReactActivityDelegateWrapper
  * The home-screen mic opens this translucent activity in its own task, so a
  * small Jarvis card appears over the home screen instead of the full app.
  * JS root: "QuickCapture" (src/quick-capture/QuickCaptureRoot.tsx).
+ *
+ * Closing: React Native's shared back handler can point at MainActivity when
+ * the full app is also open, so BackHandler.exitApp() isn't reliable here.
+ * The card closes itself on Back, and JS closes it with a broadcast
+ * ("<package>.CLOSE_QUICK_CAPTURE", sent by modules/home-shortcut).
  */
 class QuickCaptureActivity : ReactActivity() {
+  private val closeReceiver = object : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+      finish()
+    }
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(null)
     clearBackground()
+    // Added after ReactActivity's own callback, so it takes precedence.
+    onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() {
+        finish()
+      }
+    })
+    ContextCompat.registerReceiver(
+      this,
+      closeReceiver,
+      IntentFilter("$packageName.CLOSE_QUICK_CAPTURE"),
+      ContextCompat.RECEIVER_NOT_EXPORTED,
+    )
+  }
+
+  override fun onDestroy() {
+    try {
+      unregisterReceiver(closeReceiver)
+    } catch (e: IllegalArgumentException) {
+      // Not registered.
+    }
+    super.onDestroy()
   }
 
   override fun onResume() {
     super.onResume()
-    // expo-system-ui paints the app's background colour onto every activity's
-    // window; this one must stay see-through so the home screen shows behind.
+    // expo-system-ui paints the app's background colour onto the window;
+    // this one must stay see-through so the home screen shows behind.
     clearBackground()
   }
 
@@ -45,7 +83,6 @@ class QuickCaptureActivity : ReactActivity() {
     )
   }
 
-  /** JS closes the card with BackHandler.exitApp(); finish instead of backgrounding the task. */
   override fun invokeDefaultOnBackPressed() {
     finish()
   }

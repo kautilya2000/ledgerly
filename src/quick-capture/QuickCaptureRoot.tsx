@@ -12,6 +12,7 @@ import { getJarvisLanguage } from '@/constants/jarvisLanguages';
 import { confirmReply } from '@/domain/voiceReplies';
 import { useVoiceCapture } from '@/hooks/useVoiceCapture';
 import { toAppError } from '@/services/errors';
+import { closeQuickCapture } from '@/services/homeShortcut';
 import { logUtterance, prepareQuickLog, removeEntry, saveIntent, type QuickLogContext } from '@/services/quickLog';
 import { say, stopSpeaking } from '@/services/speech';
 import { radii, spacing, ThemeProvider, useTheme } from '@/theme';
@@ -28,10 +29,16 @@ type Phase = 'preparing' | 'listening' | 'thinking' | 'confirm' | 'saving' | 'sa
 
 const AUTO_CLOSE_MS = 3500;
 
-/** Finishes QuickCaptureActivity (it overrides the default back handler to finish()). */
+/**
+ * Finish QuickCaptureActivity. Uses a direct broadcast to the activity:
+ * BackHandler.exitApp() can reach MainActivity instead when the full app is
+ * also open (seen on a vivo phone), leaving the card stuck on screen.
+ */
 function close() {
   stopSpeaking();
-  BackHandler.exitApp();
+  void closeQuickCapture().then((sent) => {
+    if (!sent) BackHandler.exitApp();
+  });
 }
 
 function QuickCaptureSheet() {
@@ -137,6 +144,16 @@ function QuickCaptureSheet() {
   useEffect(() => {
     if (capture.status === 'error' && capture.error) fail(capture.error.message);
   }, [capture.status, capture.error]);
+
+  // React Native delivers Back to JS first; close the card ourselves rather
+  // than falling through to BackHandler.exitApp() (unreliable here, see close()).
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      close();
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
 
   const confirmSave = async () => {
     const ctx = ctxRef.current;

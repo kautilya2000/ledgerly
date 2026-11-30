@@ -2,6 +2,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
 interface HomeShortcutModule {
+  closeQuickCapture(): Promise<void>;
   isSupported(): Promise<boolean>;
   pin(id: string, label: string, uri: string, iconName: string): Promise<boolean>;
 }
@@ -32,4 +33,15 @@ export async function canPinJarvisShortcut(): Promise<boolean> {
 export async function pinJarvisShortcut(): Promise<boolean> {
   if (!native) return false;
   return native.pin('jarvis_mic', 'Jarvis', JARVIS_URI, JARVIS_ICON);
+}
+
+/** Close the Jarvis card shown over the home screen. Returns false if it couldn't be asked to. */
+export async function closeQuickCapture(): Promise<boolean> {
+  if (!native) return false;
+  try {
+    await native.closeQuickCapture();
+    return true;
+  } catch {
+    return false;
+  }
 }

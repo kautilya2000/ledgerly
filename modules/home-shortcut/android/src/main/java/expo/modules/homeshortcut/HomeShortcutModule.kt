@@ -18,6 +18,13 @@ import io.github.expo.modules.v2.react.androidContext
  */
 @ExpoModule("LedgerlyHomeShortcut")
 class HomeShortcutModule : Module() {
+  /** Close the Jarvis card over the home screen (QuickCaptureActivity listens for this broadcast). */
+  @JS
+  suspend fun closeQuickCapture() {
+    val ctx = androidContext
+    ctx.sendBroadcast(Intent("${ctx.packageName}.CLOSE_QUICK_CAPTURE").setPackage(ctx.packageName))
+  }
+
   @JS
   suspend fun isSupported(): Boolean = ShortcutManagerCompat.isRequestPinShortcutSupported(androidContext)
 
