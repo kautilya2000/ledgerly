@@ -276,4 +276,39 @@ describe('Supabase schema (PGlite)', () => {
     // Nobody else can clear Max's entries.
     assert.equal((await as(EVE, `update transactions set deleted_at = $2 where user_id = $1 returning id`, [MAX, ts])).rows.length, 0);
   });
+
+  test('clear expenses: a member still in the household clears personal and shared entries in one step', async () => {
+    const ts = '2026-11-30T13:00:00.000Z';
+    // Give Alex a shared expense too (the household is in USD, like him).
+    await as(
+      ALEX,
+      `insert into transactions (user_id, type, amount, currency, category_id, merchant, household_id, transaction_date) values ($1, 'debit', 80, 'USD', $2, 'Costco', $3, '2026-11-20')`,
+      [ALEX, await categoryId('groceries'), householdId],
+    );
+    const live = (who) => as(who, `select count(*)::int n from transactions where user_id = $1 and type = 'debit' and deleted_at is null`, [who]);
+    const alexBefore = (await live(ALEX)).rows[0].n;
+    const maxBefore = (await live(MAX)).rows[0].n;
+    const shared = (await as(ALEX, `select count(*)::int n from transactions where user_id = $1 and type = 'debit' and household_id is not null and deleted_at is null`, [ALEX])).rows[0].n;
+    assert.ok(alexBefore > 0 && shared > 0);
+    const memberships = (await as(ALEX, `select household_id from household_members where user_id = $1`, [ALEX])).rows.map((r) => r.household_id);
+    assert.deepEqual(memberships, [householdId]);
+    // Step 1 as the app builds it: household_id is null OR in (memberships).
+    const first = await as(
+      ALEX,
+      `update transactions set deleted_at = $2 where user_id = $1 and type = 'debit' and deleted_at is null and (household_id is null or household_id = any($3::uuid[])) returning id`,
+      [ALEX, ts, memberships],
+    );
+    assert.equal(first.rows.length, alexBefore);
+    // Step 2 (households he left) finds nothing.
+    const second = await as(
+      ALEX,
+      `update transactions set deleted_at = $2, household_id = null where user_id = $1 and type = 'debit' and deleted_at is null and household_id is not null and household_id <> all($3::uuid[]) returning id`,
+      [ALEX, ts, memberships],
+    );
+    assert.equal(second.rows.length, 0);
+    assert.equal((await live(ALEX)).rows[0].n, 0);
+    assert.equal((await live(MAX)).rows[0].n, maxBefore); // brother's entries untouched
+    await as(ALEX, `update transactions set deleted_at = null where user_id = $1 and deleted_at = $2`, [ALEX, ts]);
+    assert.equal((await live(ALEX)).rows[0].n, alexBefore);
+  });
 });

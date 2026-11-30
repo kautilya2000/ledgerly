@@ -158,7 +158,14 @@ export async function clearMyExpenses(
   if (from && to) left = left.gte('transaction_date', from).lte('transaction_date', to);
   if (memberships.length > 0) left = left.not('household_id', 'in', inMemberships);
   const second = await left;
-  if (second.error) throw toAppError(second.error);
+  if (second.error) {
+    // All-or-nothing: put back what step 1 cleared so the user never loses
+    // entries without an Undo. (Step 2 could also be rejected by the category
+    // trigger for a household-only custom category; the app doesn't create
+    // those today, but the rollback covers it.)
+    await undoClearExpenses(userId, batch).catch(() => undefined);
+    throw toAppError(second.error);
+  }
 
   return { count: (first.count ?? 0) + (second.count ?? 0), batch };
 }

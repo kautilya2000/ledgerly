@@ -263,9 +263,11 @@ export default function ProfileScreen() {
 
   const chooseClear = () => {
     Alert.alert('Clear expenses', 'Which expenses do you want to clear? Your income stays.', [
-      { text: `This month (${monthName})`, onPress: () => confirmClear('month') },
-      { text: 'All time', style: 'destructive', onPress: () => confirmClear('all') },
+      // Android lays out three buttons as neutral / negative / positive, so the
+      // likely choice goes last.
       { text: 'Cancel', style: 'cancel' },
+      { text: 'All time', style: 'destructive', onPress: () => confirmClear('all') },
+      { text: `This month (${monthName})`, onPress: () => confirmClear('month') },
     ]);
   };
 
