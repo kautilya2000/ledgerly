@@ -103,6 +103,13 @@ const withShortcutFiles = (config) =>
       fs.mkdirSync(path.join(res, 'values'), { recursive: true });
       fs.writeFileSync(path.join(res, 'xml', 'shortcuts.xml'), shortcutsXml(pkg, scheme));
       fs.writeFileSync(path.join(res, 'values', 'voice_shortcuts.xml'), stringsXml());
+      // Icon for the pinned one-cell "Jarvis" mic (src/services/homeShortcut.ts). drawable-nodpi so
+      // Android doesn't rescale the adaptive-icon bitmap.
+      const icon = path.join(cfg.modRequest.projectRoot, 'assets', 'images', 'shortcut-jarvis.png');
+      if (fs.existsSync(icon)) {
+        fs.mkdirSync(path.join(res, 'drawable-nodpi'), { recursive: true });
+        fs.copyFileSync(icon, path.join(res, 'drawable-nodpi', 'ledgerly_shortcut_jarvis.png'));
+      }
       return cfg;
     },
   ]);

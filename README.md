@@ -190,7 +190,9 @@ On a phone's first visit to Home, a short spotlight tour points out the balance 
 
 ## Android home-screen widget
 
-Long-press the home screen → **Widgets** → **Ledgerly** → **Hey Jarvis**. It's a mic icon the size of an app icon (one home-screen cell) on a transparent background, with no text: tapping it opens Jarvis already listening.
+**Profile → Add Jarvis mic to home screen** pins a one-cell mic icon, the same size as an app icon, using Android's pinned-shortcut API (`modules/home-shortcut`). Tapping it opens Jarvis already listening. Some phones (vivo, Xiaomi) block this until you allow **Home screen shortcuts** for Ledgerly in Settings → Apps → Ledgerly → Permissions.
+
+There's also a home-screen widget: long-press the home screen → **Widgets** → **Ledgerly** → **Hey Jarvis**. It asks for one cell, but some launchers (vivo's included) give every third-party widget at least 2×2 cells, which is why the pinned shortcut exists.
 
 For privacy the widget shows **no balances, amounts or names**, because anyone holding the phone can see the home screen, and the app keeps no copy of your totals for it. Android widgets can't use the microphone themselves, so the tap opens the app's voice sheet. See `src/widget/`.
 

@@ -66,7 +66,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     title: 'You’re all set!',
     body:
       Platform.OS === 'android'
-        ? 'Tip: add the Jarvis mic widget to your home screen (long-press the home screen → Widgets → Ledgerly) to log by voice in one tap.'
+        ? 'Tip: Profile → Add Jarvis mic to home screen puts a one-tap mic, the size of an app icon, next to your apps.'
         : `Tip: say “Hey Siri, log an expense in ${env.appName}” to add one without opening the app.`,
   },
 ];

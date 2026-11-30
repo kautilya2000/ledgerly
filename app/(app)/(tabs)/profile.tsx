@@ -9,6 +9,7 @@ import {
   Fingerprint,
   KeyRound,
   LogOut,
+  Mic,
   Palette,
   PencilLine,
   Plus,
@@ -24,6 +25,7 @@ import { MemberStack } from '@/components/household/MemberStack';
 import { Avatar, Card, InlineMessage, ListRow, Screen, SegmentedControl, Text } from '@/components/ui';
 import { flagEmoji, getCountry } from '@/constants/countries';
 import { getJarvisLanguage, JARVIS_LANGUAGES, type JarvisLanguageCode } from '@/constants/jarvisLanguages';
+import { canPinJarvisShortcut, pinJarvisShortcut } from '@/services/homeShortcut';
 import { prepareTranslation } from '@/services/translate';
 import { toast } from '@/stores/toastStore';
 import { getCurrency } from '@/constants/currencies';
@@ -70,6 +72,28 @@ export default function ProfileScreen() {
   const [preparingLanguage, setPreparingLanguage] = useState(false);
   const wakeWordEnabled = useDeviceSettingsStore((s) => s.wakeWordEnabled);
   const setWakeWordEnabled = useDeviceSettingsStore((s) => s.setWakeWordEnabled);
+
+  const [canPinShortcut, setCanPinShortcut] = useState(false);
+  useEffect(() => {
+    void canPinJarvisShortcut().then(setCanPinShortcut);
+  }, []);
+
+  const addJarvisToHomeScreen = async () => {
+    try {
+      const requested = await pinJarvisShortcut();
+      if (!requested) {
+        toast.error('Your home screen app doesn’t support adding shortcuts.');
+        return;
+      }
+      toast.show({
+        durationMs: 9000,
+        message:
+          'Confirm “Add” to place the Jarvis mic on your home screen. If nothing appears, allow “Home screen shortcuts” for Ledgerly in Settings → Apps → Ledgerly → Permissions, then try again.',
+      });
+    } catch {
+      toast.error('Couldn’t add the shortcut. Try again.');
+    }
+  };
 
   useEffect(() => {
     getBiometricSupport()
@@ -280,6 +304,14 @@ export default function ProfileScreen() {
               switchValue={wakeWordEnabled}
               onSwitchChange={(v) => void toggleWakeWord(v)}
             />
+            {canPinShortcut ? (
+              <ListRow
+                title="Add Jarvis mic to home screen"
+                subtitle="A one-tap mic the size of an app icon. Tap it to log by voice."
+                icon={<Mic size={18} color={colors.accent} />}
+                onPress={() => void addJarvisToHomeScreen()}
+              />
+            ) : null}
             <ListRow
               title={Platform.OS === 'ios' ? 'Use with Siri' : 'Use from your home screen'}
               subtitle={

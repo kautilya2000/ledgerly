@@ -54,17 +54,9 @@ def mark_only(size, mark, color=(255, 255, 255, 255)):
 def bg(size):
     return gradient(size // 8, TOP, BOTTOM).resize((size, size), Image.BICUBIC)
 
-def mic_circle(size, d=0.92):
-    """Widget: a gradient circle with a white mic, transparent around it."""
-    S = size * SS
-    img = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-    g = gradient(S // 8, TOP, BOTTOM).resize((S, S), Image.BICUBIC)
-    mask = Image.new('L', (S, S), 0)
-    r = d * S / 2
-    ImageDraw.Draw(mask).ellipse([S / 2 - r, S / 2 - r, S / 2 + r, S / 2 + r], fill=255)
-    img.paste(g, (0, 0), mask)
-    dr = ImageDraw.Draw(img)
-    u = S / 24 * 0.5  # mic drawn in a 24-unit box, scaled to half the tile
+def draw_mic(dr, S, scale):
+    """White mic (lucide-style) centred in an S×S canvas; scale = fraction of S per 24 units."""
+    u = S / 24 * scale
     ox, oy = S / 2 - 12 * u, S / 2 - 12 * u
     lw = int(2.2 * u)
     dr.rounded_rectangle([ox + 9 * u, oy + 2 * u, ox + 15 * u, oy + 15 * u], radius=3 * u, fill='white')
@@ -74,6 +66,24 @@ def mic_circle(size, d=0.92):
         dr.ellipse([ox + x * u - lw / 2, oy + 10 * u - lw / 2, ox + x * u + lw / 2, oy + 10 * u + lw / 2], fill='white')
     dr.line([ox + 12 * u, oy + 19 * u, ox + 12 * u, oy + 22 * u], fill='white', width=lw)
     dr.ellipse([ox + 12 * u - lw / 2, oy + 22 * u - lw / 2, ox + 12 * u + lw / 2, oy + 22 * u + lw / 2], fill='white')
+
+def shortcut_adaptive(size=432):
+    """Pinned "Jarvis" shortcut: full-bleed adaptive-icon bitmap (launcher masks it), mic in the safe zone."""
+    S = size * SS
+    img = gradient(S // 8, TOP, BOTTOM).resize((S, S), Image.BICUBIC).convert('RGBA')
+    draw_mic(ImageDraw.Draw(img), S, 0.4)
+    return img.resize((size, size), Image.LANCZOS)
+
+def mic_circle(size, d=0.92):
+    """Widget: a gradient circle with a white mic, transparent around it."""
+    S = size * SS
+    img = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    g = gradient(S // 8, TOP, BOTTOM).resize((S, S), Image.BICUBIC)
+    mask = Image.new('L', (S, S), 0)
+    r = d * S / 2
+    ImageDraw.Draw(mask).ellipse([S / 2 - r, S / 2 - r, S / 2 + r, S / 2 + r], fill=255)
+    img.paste(g, (0, 0), mask)
+    draw_mic(ImageDraw.Draw(img), S, 0.5)
     return img.resize((size, size), Image.LANCZOS)
 
 if __name__ == '__main__':
@@ -96,3 +106,4 @@ if __name__ == '__main__':
         tile(48, mark=0.62, rounded=0.225).save(os.path.join(A, 'favicon.png'))
         mark_only(96, 0.70).save(os.path.join(A, 'notification-icon.png'))               # Android: white silhouette
         mic_circle(220).save(os.path.join(A, 'widget-preview.png'))
+        shortcut_adaptive(432).save(os.path.join(A, 'shortcut-jarvis.png'))
