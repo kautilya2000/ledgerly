@@ -203,11 +203,11 @@ export default function ProfileScreen() {
       const { count, batch } = await clearMyExpenses(userId, period, period === 'month' ? currentMonthRange() : null);
       useLedgerStore.getState().invalidate();
       if (count === 0) {
-        toast.show({ message: period === 'month' ? `No expenses to clear in ${monthName}.` : 'No expenses to clear.' });
+        toast.show({ message: period === 'month' ? `Nothing to clear in ${monthName}.` : 'Nothing to clear.' });
         return;
       }
       toast.show({
-        message: `Cleared ${count} ${count === 1 ? 'expense' : 'expenses'}.`,
+        message: `Cleared ${count} ${count === 1 ? 'entry' : 'entries'}.`,
         durationMs: 10000,
         action: {
           label: 'Undo',
@@ -215,7 +215,7 @@ export default function ProfileScreen() {
             undoClearExpenses(userId, batch)
               .then(() => {
                 useLedgerStore.getState().invalidate();
-                toast.success('Expenses restored.');
+                toast.success('Entries restored.');
               })
               .catch((e: unknown) => toast.error(toAppError(e).message));
           },
@@ -229,13 +229,13 @@ export default function ProfileScreen() {
   };
 
   const NOT_AFFECTED =
-    'Your income, your family members’ entries and statements you’ve already downloaded aren’t affected. You can undo right after.';
+    'Your family members’ entries and statements you’ve already downloaded aren’t affected. You can undo right after.';
 
   const confirmClear = (period: ClearPeriod) => {
     if (period === 'month') {
       Alert.alert(
         `Clear ${monthName}’s expenses?`,
-        `Every expense you logged in ${monthName} will be removed, including ones shared with your family (they’ll disappear from the family view too). ${NOT_AFFECTED}`,
+        `Every expense and income entry you logged in ${monthName} will be removed, including ones shared with your family (they’ll disappear from the family view too). ${NOT_AFFECTED}`,
         [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Clear expenses', style: 'destructive', onPress: () => void runClear('month') },
@@ -244,15 +244,15 @@ export default function ProfileScreen() {
       return;
     }
     Alert.alert(
-      'Clear all your expenses?',
-      `Every expense you’ve ever logged will be removed, including ones shared with your family (they’ll disappear from the family view too). ${NOT_AFFECTED}`,
+      'Clear everything you’ve logged?',
+      `Every expense and income entry you’ve ever logged will be removed, including ones shared with your family (they’ll disappear from the family view too). ${NOT_AFFECTED}`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Continue',
           style: 'destructive',
           onPress: () =>
-            Alert.alert('Are you sure?', 'This clears all of your expenses, not just this month’s.', [
+            Alert.alert('Are you sure?', 'This clears all of your expenses and income, not just this month’s.', [
               { text: 'Cancel', style: 'cancel' },
               { text: 'Clear everything', style: 'destructive', onPress: () => void runClear('all') },
             ]),
@@ -262,7 +262,7 @@ export default function ProfileScreen() {
   };
 
   const chooseClear = () => {
-    Alert.alert('Clear expenses', 'Which expenses do you want to clear? Your income stays.', [
+    Alert.alert('Clear expenses', 'Clear your expenses and income for which period?', [
       // Android lays out three buttons as neutral / negative / positive, so the
       // likely choice goes last.
       { text: 'Cancel', style: 'cancel' },
@@ -588,7 +588,7 @@ export default function ProfileScreen() {
               subtitle={
                 clearing
                   ? 'Clearing…'
-                  : 'Remove the expenses you logged, this month or all time. Income is kept, and you can undo right after.'
+                  : 'Remove the expenses and income you logged, this month or all time. You can undo right after.'
               }
               icon={<Trash2 size={18} color={colors.danger} />}
               iconBackground={colors.debitSurface}

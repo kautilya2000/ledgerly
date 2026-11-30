@@ -249,14 +249,14 @@ describe('Supabase schema (PGlite)', () => {
     // Max left the household above; his shared entries still point at it, so
     // the update policy's WITH CHECK rejects the whole statement.
     await assert.rejects(
-      as(MAX, `update transactions set deleted_at = now() where user_id = $1 and type = 'debit' and deleted_at is null`, [MAX]),
+      as(MAX, `update transactions set deleted_at = now() where user_id = $1 and deleted_at is null`, [MAX]),
       /row-level security/,
     );
   });
 
-  test('clear expenses: two-step clear (as the app does it) clears everything and undo restores it', async () => {
+  test('clear expenses: two-step clear (as the app does it) clears expenses and income, and undo restores them', async () => {
     const ts = '2026-11-30T12:00:00.000Z';
-    const live = `select count(*)::int n from transactions where user_id = $1 and type = 'debit' and deleted_at is null`;
+    const live = `select count(*)::int n from transactions where user_id = $1 and deleted_at is null`;
     const credits = `select count(*)::int n from transactions where user_id = $1 and type = 'credit' and deleted_at is null`;
     const before = (await as(MAX, live, [MAX])).rows[0].n;
     const creditsBefore = (await as(MAX, credits, [MAX])).rows[0].n;
@@ -264,20 +264,21 @@ describe('Supabase schema (PGlite)', () => {
     const memberships = (await as(MAX, `select household_id from household_members where user_id = $1`, [MAX])).rows;
     assert.equal(memberships.length, 0); // he left
     // 1) personal entries + households he's still in (none)
-    await as(MAX, `update transactions set deleted_at = $2 where user_id = $1 and type = 'debit' and deleted_at is null and household_id is null`, [MAX, ts]);
+    await as(MAX, `update transactions set deleted_at = $2 where user_id = $1 and deleted_at is null and household_id is null`, [MAX, ts]);
     // 2) shared with households he left: unlink while clearing
-    await as(MAX, `update transactions set deleted_at = $2, household_id = null where user_id = $1 and type = 'debit' and deleted_at is null and household_id is not null`, [MAX, ts]);
+    await as(MAX, `update transactions set deleted_at = $2, household_id = null where user_id = $1 and deleted_at is null and household_id is not null`, [MAX, ts]);
     assert.equal((await as(MAX, live, [MAX])).rows[0].n, 0);
-    assert.equal((await as(MAX, credits, [MAX])).rows[0].n, creditsBefore); // income kept
+    assert.equal((await as(MAX, credits, [MAX])).rows[0].n, 0); // income cleared too
     // Undo by batch timestamp brings them all back.
     const restored = await as(MAX, `update transactions set deleted_at = null where user_id = $1 and deleted_at = $2 returning id`, [MAX, ts]);
     assert.equal(restored.rows.length, before);
     assert.equal((await as(MAX, live, [MAX])).rows[0].n, before);
+    assert.equal((await as(MAX, credits, [MAX])).rows[0].n, creditsBefore);
     // Nobody else can clear Max's entries.
     assert.equal((await as(EVE, `update transactions set deleted_at = $2 where user_id = $1 returning id`, [MAX, ts])).rows.length, 0);
   });
 
-  test('clear expenses: a member still in the household clears personal and shared entries in one step', async () => {
+  test('clear expenses: a member still in the household clears personal and shared expenses and income in one step', async () => {
     const ts = '2026-11-30T13:00:00.000Z';
     // Give Alex a shared expense too (the household is in USD, like him).
     await as(
@@ -285,24 +286,24 @@ describe('Supabase schema (PGlite)', () => {
       `insert into transactions (user_id, type, amount, currency, category_id, merchant, household_id, transaction_date) values ($1, 'debit', 80, 'USD', $2, 'Costco', $3, '2026-11-20')`,
       [ALEX, await categoryId('groceries'), householdId],
     );
-    const live = (who) => as(who, `select count(*)::int n from transactions where user_id = $1 and type = 'debit' and deleted_at is null`, [who]);
+    const live = (who) => as(who, `select count(*)::int n from transactions where user_id = $1 and deleted_at is null`, [who]);
     const alexBefore = (await live(ALEX)).rows[0].n;
     const maxBefore = (await live(MAX)).rows[0].n;
-    const shared = (await as(ALEX, `select count(*)::int n from transactions where user_id = $1 and type = 'debit' and household_id is not null and deleted_at is null`, [ALEX])).rows[0].n;
+    const shared = (await as(ALEX, `select count(*)::int n from transactions where user_id = $1 and household_id is not null and deleted_at is null`, [ALEX])).rows[0].n;
     assert.ok(alexBefore > 0 && shared > 0);
     const memberships = (await as(ALEX, `select household_id from household_members where user_id = $1`, [ALEX])).rows.map((r) => r.household_id);
     assert.deepEqual(memberships, [householdId]);
     // Step 1 as the app builds it: household_id is null OR in (memberships).
     const first = await as(
       ALEX,
-      `update transactions set deleted_at = $2 where user_id = $1 and type = 'debit' and deleted_at is null and (household_id is null or household_id = any($3::uuid[])) returning id`,
+      `update transactions set deleted_at = $2 where user_id = $1 and deleted_at is null and (household_id is null or household_id = any($3::uuid[])) returning id`,
       [ALEX, ts, memberships],
     );
     assert.equal(first.rows.length, alexBefore);
     // Step 2 (households he left) finds nothing.
     const second = await as(
       ALEX,
-      `update transactions set deleted_at = $2, household_id = null where user_id = $1 and type = 'debit' and deleted_at is null and household_id is not null and household_id <> all($3::uuid[]) returning id`,
+      `update transactions set deleted_at = $2, household_id = null where user_id = $1 and deleted_at is null and household_id is not null and household_id <> all($3::uuid[]) returning id`,
       [ALEX, ts, memberships],
     );
     assert.equal(second.rows.length, 0);

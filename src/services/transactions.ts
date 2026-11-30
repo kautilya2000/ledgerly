@@ -106,9 +106,9 @@ export async function restoreTransaction(id: string): Promise<void> {
 export type ClearPeriod = 'month' | 'all';
 
 /**
- * Profile → Clear expenses. Soft-deletes every expense (debit) the user logged,
+ * Profile → Clear expenses. Soft-deletes every entry the user logged (expenses and income),
  * this month or all time, as one batch stamped with the same `deleted_at`, so
- * [undoClearExpenses] can bring the whole batch back. Income is kept, and RLS
+ * [undoClearExpenses] can bring the whole batch back. RLS
  * limits it to the user's own rows (never family members' entries).
  *
  * Two statements because of the update policy's WITH CHECK: entries still
@@ -137,7 +137,6 @@ export async function clearMyExpenses(
     .from('transactions')
     .update({ deleted_at: batch }, { count: 'exact' })
     .eq('user_id', userId)
-    .eq('type', 'debit')
     .is('deleted_at', null);
   if (from && to) current = current.gte('transaction_date', from).lte('transaction_date', to);
   current =
@@ -152,7 +151,6 @@ export async function clearMyExpenses(
     .from('transactions')
     .update({ deleted_at: batch, household_id: null }, { count: 'exact' })
     .eq('user_id', userId)
-    .eq('type', 'debit')
     .is('deleted_at', null)
     .not('household_id', 'is', null);
   if (from && to) left = left.gte('transaction_date', from).lte('transaction_date', to);
