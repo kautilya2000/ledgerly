@@ -5,7 +5,7 @@
  * and parsed offline. Add a language here + its wake-phrase spellings in
  * src/domain/voiceParser.ts.
  */
-export type JarvisLanguageCode = 'en' | 'te';
+export type JarvisLanguageCode = 'en' | 'te' | 'hi';
 
 export interface JarvisLanguage {
   code: JarvisLanguageCode;
@@ -36,6 +36,14 @@ export const JARVIS_LANGUAGES: readonly JarvisLanguage[] = [
     speechLocale: 'te-IN',
     translateFrom: 'te',
     example: '“సామ్స్ క్లబ్‌లో పెట్రోల్‌కి 50 డాలర్లు”',
+  },
+  {
+    code: 'hi',
+    label: 'हिन्दी',
+    englishName: 'Hindi',
+    speechLocale: 'hi-IN',
+    translateFrom: 'hi',
+    example: '“सैम्स क्लब में पेट्रोल के लिए 50 डॉलर”',
   },
 ] as const;
 

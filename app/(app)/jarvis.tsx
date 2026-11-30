@@ -23,7 +23,7 @@ import { useVoiceCapture } from '@/hooks/useVoiceCapture';
 import { toAppError } from '@/services/errors';
 import { parseUtterance, type ParseSource } from '@/services/intentParser';
 import { isTranslationReady } from '@/services/translate';
-import { containsTelugu } from '@/domain/indic';
+import { detectIndicLanguage } from '@/domain/indic';
 import { say, stopSpeaking } from '@/services/speech';
 import { useDeviceSettingsStore } from '@/stores/deviceSettingsStore';
 import { useActiveHousehold } from '@/stores/householdStore';
@@ -132,9 +132,10 @@ export default function JarvisScreen() {
       setMessage(null);
       setPhase('thinking');
       setTranslation(null);
+      const script = detectIndicLanguage(text);
       setThinkingNote(
-        containsTelugu(text) && !(await isTranslationReady('te'))
-          ? 'Downloading the Telugu language pack (one time, about 30 MB)… this can take a minute.'
+        script && !(await isTranslationReady(script))
+          ? `Downloading the ${getJarvisLanguage(script).englishName} language pack (one time, about 30 MB)… this can take a minute.`
           : null,
       );
       const result = await parseUtterance(text, { currency, language: language.code });

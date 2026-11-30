@@ -24,7 +24,7 @@ app/                         Expo Router routes (file-based navigation)
   (app)/shortcut             Target of Android launcher shortcuts / Google Assistant
   (app)/report-range         "Generate Custom Date Range PDF" sheet
   (app)/household/           create, join, manage (invite code, members, roles, leave)
-  (app)/account/             edit name, change password
+  (app)/account/             edit profile (name, photo), change password
   (app)/settings/currency    Currency picker
   auth/callback.tsx          Deep link for email confirmation / reset links
   reset-password.tsx         "Set new password" after a reset link or code
@@ -151,6 +151,7 @@ Supabase Realtime keeps Home up to date when a family member logs something.
   - Saying the whole command in one breath logs it straight away, e.g. "Hey Jarvis, $5 coffee at Starbucks".
   - It pauses on forms, while Jarvis is open, and behind the biometric lock.
   - Neither iOS nor Android lets apps listen in the background, so outside the app use Siri or the Assistant (below).
+- **Speak English, Telugu or Hindi** (Profile → Jarvis language, or the language chip at the top of Jarvis). Telugu and Hindi are translated to English on the phone with Google ML Kit, then understood as usual; translated entries always ask you to confirm. The first command downloads a free language pack (about 30 MB, once); after that it works offline.
 - **Siri** (iOS 16.4+): say "Hey Siri, log an expense in Ledgerly" or "…add income in Ledgerly". Siri asks "What did you spend, and where?", then opens Jarvis with your answer. These actions also show up in the Shortcuts app.
 - **Android:** long-press the app icon for **Log by voice**, **Add expense** and **Add income**. Any of them can be pinned to the home screen. Google Assistant's built-in "open app feature" also works: "Hey Google, open log expense in Ledgerly". Assistant only recognises it once the app is published on Google Play; before then, test it with the App Actions Test Tool plugin for Android Studio.
 
@@ -189,7 +190,7 @@ On a phone's first visit to Home, a short spotlight tour points out the balance 
 
 ## Android home-screen widget
 
-Long-press the home screen → **Widgets** → **Ledgerly** → **Hey Jarvis**. It's a single mic button: tapping it opens Jarvis already listening.
+Long-press the home screen → **Widgets** → **Ledgerly** → **Hey Jarvis**. It's a 2×2 mic icon on a transparent background, with no text: tapping it opens Jarvis already listening.
 
 For privacy the widget shows **no balances, amounts or names**, because anyone holding the phone can see the home screen, and the app keeps no copy of your totals for it. Android widgets can't use the microphone themselves, so the tap opens the app's voice sheet. See `src/widget/`.
 
@@ -249,7 +250,7 @@ For privacy the widget shows **no balances, amounts or names**, because anyone h
 
 | Table | Purpose |
 |---|---|
-| `profiles` | One row per user (created by a trigger on sign-up). Holds name, avatar, currency, active household and the monthly-report setting. Device-only settings stay on the phone |
+| `profiles` | One row per user (created by a trigger on sign-up). Holds name, profile photo (a small JPEG data URI, so no Storage bucket is needed), currency, active household and the monthly-report setting. Device-only settings stay on the phone |
 | `households` | Family workspace with an 8-character invite code (no ambiguous 0/O/1/I/L) |
 | `household_members` | Membership join table with roles `owner` / `admin` / `member` |
 | `categories` | 16 system categories plus optional user or household custom ones |

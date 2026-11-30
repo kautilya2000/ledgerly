@@ -47,16 +47,18 @@ export async function translateToEnglish(text: string, sourceLanguage: string): 
   } catch (error) {
     throw new AppError(
       'translate_failed',
-      'Couldn’t translate that yet. The Telugu language pack (about 30 MB) downloads once: stay connected for a minute, then try again. It may still be finishing in the background.',
+      'Couldn’t translate that yet. The language pack (about 30 MB) downloads once: stay connected for a minute, then try again. It may still be finishing in the background.',
       { cause: error },
     );
   }
 }
 
+const WARM_UP_TEXT: Record<string, string> = { te: 'నమస్కారం', hi: 'नमस्ते' };
+
 /** Download the language model ahead of time (e.g. when Telugu is picked in Profile). */
 export async function prepareTranslation(sourceLanguage: string): Promise<boolean> {
   try {
-    await translateToEnglish('నమస్కారం', sourceLanguage);
+    await translateToEnglish(WARM_UP_TEXT[sourceLanguage] ?? 'नमस्ते', sourceLanguage);
     return true;
   } catch {
     return false;

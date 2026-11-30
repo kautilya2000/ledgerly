@@ -133,7 +133,7 @@ const CSS = `
   tfoot td { font-weight: 700; border-top: 1.5px solid #CBD5E1; border-bottom: none; background: #F8FAFC; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
   .pill { display: inline-block; font-size: 8.5px; padding: 1px 6px; border-radius: 999px; background: #F1F5F9; color: #475569; }
-  .pill.voice { background: #EDE9FE; color: #6D28D9; }
+  .pill.voice { background: #E4EFFA; color: #235A97; }
   .pill.cr { background: #ECFDF5; color: #047857; }
   .pill.dr { background: #FFF1F2; color: #BE123C; }
   .muted { color: #94A3B8; }
@@ -143,7 +143,7 @@ const CSS = `
   .footer { margin-top: 22px; padding-top: 10px; border-top: 1px solid #E2E8F0; font-size: 8.5px; color: #94A3B8; display: flex; justify-content: space-between; }
 `;
 
-const BRAND_SVG = `<svg width="34" height="34" viewBox="0 0 34 34" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8B5CF6"/><stop offset="1" stop-color="#10B981"/></linearGradient></defs><circle cx="17" cy="17" r="13" fill="none" stroke="url(#g)" stroke-width="6"/></svg>`;
+const BRAND_SVG = `<svg width="34" height="34" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2D6FB8"/><stop offset="1" stop-color="#2FAFC0"/></linearGradient></defs><rect width="100" height="100" rx="22.5" fill="url(#g)"/><g fill="#fff"><rect x="29.6" y="41.6" width="7.3" height="16.8" rx="3.6"/><rect x="40.8" y="33.8" width="7.3" height="32.5" rx="3.6"/><rect x="52" y="25.9" width="7.3" height="48.2" rx="3.6"/><rect x="63.2" y="37.1" width="7.3" height="25.8" rx="3.6"/></g></svg>`;
 
 function categoryTable(rows: StatementCategoryRow[], currency: string, total: number, emptyText: string, heading: string): string {
   if (rows.length === 0) return `<div class="empty">${escapeHtml(emptyText)}</div>`;

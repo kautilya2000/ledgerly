@@ -59,14 +59,14 @@ export const TOUR_STEPS: readonly TourStep[] = [
     id: 'profile',
     target: 'tab-profile',
     title: 'Make it yours',
-    body: 'Country & currency, your family household and invite code, hands-free “Hey Jarvis”, Face ID lock, and this tour.',
+    body: 'Your name and photo, country & currency, family household and invite code, Jarvis language and hands-free “Hey Jarvis”, Face ID lock, and this tour.',
   },
   {
     id: 'done',
     title: 'You’re all set!',
     body:
       Platform.OS === 'android'
-        ? 'Tip: add the Hey Jarvis widget to your home screen (long-press the home screen → Widgets → Ledgerly) to log by voice in one tap.'
+        ? 'Tip: add the Jarvis mic widget to your home screen (long-press the home screen → Widgets → Ledgerly) to log by voice in one tap.'
         : `Tip: say “Hey Siri, log an expense in ${env.appName}” to add one without opening the app.`,
   },
 ];

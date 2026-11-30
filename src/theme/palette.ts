@@ -39,13 +39,16 @@ export const palette = {
   rose600: '#E11D48',
   rose700: '#BE123C',
 
-  // Brand accent (Jarvis orb, focus rings, links)
-  violet300: '#C4B5FD',
-  violet400: '#A78BFA',
-  violet500: '#8B5CF6',
-  violet600: '#7C3AED',
-  cyan400: '#22D3EE',
-  cyan500: '#06B6D4',
+  // Brand accent: calm ocean blue (Jarvis orb, focus rings, links)
+  ocean300: '#9CC5EC',
+  ocean400: '#6AA7E2',
+  ocean500: '#3E86D3',
+  ocean600: '#2D6FB8',
+  ocean700: '#235A97',
+  ocean900: '#0E2A44',
+  // Soft aqua: second stop of brand gradients
+  aqua400: '#5CC8D6',
+  aqua500: '#2FAFC0',
 
   // Status
   amber400: '#FBBF24',

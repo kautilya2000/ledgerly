@@ -44,10 +44,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     versionCode: 2,
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon.png',
-      backgroundColor: '#0B0F19',
+      backgroundImage: './assets/images/adaptive-icon-background.png',
+      backgroundColor: '#2D6FB8',
     },
     permissions: [
       'android.permission.RECORD_AUDIO',
+      'android.permission.CAMERA',
       'android.permission.USE_BIOMETRIC',
       'android.permission.USE_FINGERPRINT',
       'android.permission.POST_NOTIFICATIONS',
@@ -85,7 +87,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-notifications',
       {
         icon: './assets/images/notification-icon.png',
-        color: '#10B981',
+        color: '#3E86D3',
+      },
+    ],
+    [
+      'expo-image-picker',
+      {
+        photosPermission: `${APP_NAME} uses your photos only when you choose a profile picture.`,
+        cameraPermission: `${APP_NAME} uses the camera only when you take a profile picture.`,
+        // Don't pass microphonePermission: false here: that strips RECORD_AUDIO, which Jarvis needs.
       },
     ],
     [
@@ -106,7 +116,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/withSyncedGroupPodfileFix',
     // Android launcher shortcuts + Google Assistant "open app feature".
     './plugins/withAndroidVoiceShortcuts',
-    // Android home-screen widget: one-tap voice logging + this month's totals.
+    // Android home-screen widget: a 2×2 Jarvis mic for one-tap voice logging (no data shown).
     [
       'react-native-android-widget',
       {

@@ -148,10 +148,10 @@ export const darkTheme: Theme = {
     textInverse: palette.obsidian900,
     textOnAccent: palette.white,
 
-    accent: palette.violet500,
-    accentMuted: 'rgba(139, 92, 246, 0.18)',
-    accentGlow: 'rgba(139, 92, 246, 0.55)',
-    accentSecondary: palette.cyan400,
+    accent: palette.ocean500,
+    accentMuted: 'rgba(62, 134, 211, 0.18)',
+    accentGlow: 'rgba(62, 134, 211, 0.5)',
+    accentSecondary: palette.aqua400,
 
     credit: palette.emerald500,
     creditMuted: palette.emerald400,
@@ -172,14 +172,14 @@ export const darkTheme: Theme = {
 
     inputBackground: palette.obsidian850,
     inputBorder: 'rgba(148, 163, 184, 0.16)',
-    inputBorderFocused: palette.violet500,
+    inputBorderFocused: palette.ocean500,
     placeholder: palette.slate500,
 
     skeleton: palette.obsidian700,
     shadow: palette.black,
 
-    heroGradient: ['#1E1B4B', '#131A2A', '#0B0F19'],
-    jarvisGradient: [palette.violet500, palette.cyan400],
+    heroGradient: ['#0F2C47', '#121B2B', '#0B0F19'],
+    jarvisGradient: [palette.ocean500, palette.aqua400],
 
     category: darkCategory,
   },
@@ -208,10 +208,10 @@ export const lightTheme: Theme = {
     textInverse: palette.white,
     textOnAccent: palette.white,
 
-    accent: palette.violet600,
-    accentMuted: '#EDE9FE',
-    accentGlow: 'rgba(124, 58, 237, 0.35)',
-    accentSecondary: palette.cyan500,
+    accent: palette.ocean600,
+    accentMuted: '#E4EFFA',
+    accentGlow: 'rgba(45, 111, 184, 0.32)',
+    accentSecondary: palette.aqua500,
 
     credit: palette.emerald600,
     creditMuted: palette.emerald500,
@@ -232,14 +232,14 @@ export const lightTheme: Theme = {
 
     inputBackground: palette.white,
     inputBorder: palette.slate200,
-    inputBorderFocused: palette.violet600,
+    inputBorderFocused: palette.ocean600,
     placeholder: palette.slate400,
 
     skeleton: palette.slate200,
     shadow: palette.slate900,
 
-    heroGradient: ['#4C1D95', '#312E81', '#1E293B'],
-    jarvisGradient: [palette.violet600, palette.cyan500],
+    heroGradient: ['#1D5287', '#1A3F66', '#1E293B'],
+    jarvisGradient: [palette.ocean600, palette.aqua500],
 
     category: lightCategory,
   },
