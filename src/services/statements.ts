@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 
 import { resolveCategoryVisual } from '@/domain/categoryEngine';
 import { amountForScope } from '@/domain/currency';
+import { statementMatchesLedger, totalsFromSummary } from '@/domain/statementSummary';
 import {
   buildStatementHtml,
   pageSizeFor,
@@ -49,9 +50,13 @@ export function localStatementFile(fileName: string): File {
   return new File(reportsDirectory(), fileName);
 }
 
-export function reportLabel(report: Pick<MonthlyReport, 'is_auto_generated' | 'period_start' | 'period_end' | 'scope'>): string {
+export function reportLabel(
+  report: Pick<MonthlyReport, 'is_auto_generated' | 'period_start' | 'period_end' | 'scope'>,
+): string {
   const kind = report.scope === 'household' ? 'Family Financial Report' : 'Personal Financial Report';
-  return report.is_auto_generated ? `${formatMonthYear(report.period_start)} ${kind}` : `${kind} (${report.period_start} – ${report.period_end})`;
+  return report.is_auto_generated
+    ? `${formatMonthYear(report.period_start)} ${kind}`
+    : `${kind} (${report.period_start} – ${report.period_end})`;
 }
 
 async function allTransactions(scope: LedgerScope, range: DateRange): Promise<Transaction[]> {
@@ -68,13 +73,29 @@ async function allTransactions(scope: LedgerScope, range: DateRange): Promise<Tr
 
 function categoryRows(rows: CategoryBreakdownRow[], type: TransactionType): StatementCategoryRow[] {
   return rows.map((r) => {
-    const visual = resolveCategoryVisual({ type, categorySlug: r.slug, categoryName: r.name, categoryIcon: r.icon, categoryColor: r.color });
-    return { name: r.name, total: r.total, percentage: r.percentage, count: r.count, color: lightTheme.colors.category[visual.hue].solid };
+    const visual = resolveCategoryVisual({
+      type,
+      categorySlug: r.slug,
+      categoryName: r.name,
+      categoryIcon: r.icon,
+      categoryColor: r.color,
+    });
+    return {
+      name: r.name,
+      total: r.total,
+      percentage: r.percentage,
+      count: r.count,
+      color: lightTheme.colors.category[visual.hue].solid,
+    };
   });
 }
 
 /** Collect everything the statement shows (RLS-scoped queries). */
-export async function gatherStatementData(ctx: StatementContext, range: DateRange, isMonthly: boolean): Promise<StatementData> {
+export async function gatherStatementData(
+  ctx: StatementContext,
+  range: DateRange,
+  isMonthly: boolean,
+): Promise<StatementData> {
   const householdId = ctx.scope.kind === 'household' ? ctx.scope.householdId : null;
   const [summary, spending, income, txs] = await Promise.all([
     fetchPeriodSummary(range, householdId),
@@ -187,7 +208,8 @@ export async function findMonthlyReport(ctx: StatementContext, periodStart: stri
     .eq('user_id', ctx.userId)
     .eq('is_auto_generated', true)
     .eq('period_start', periodStart);
-  query = ctx.scope.kind === 'household' ? query.eq('household_id', ctx.scope.householdId) : query.is('household_id', null);
+  query =
+    ctx.scope.kind === 'household' ? query.eq('household_id', ctx.scope.householdId) : query.is('household_id', null);
   const { data, error } = await query.maybeSingle();
   if (error) throw toAppError(error);
   return data ? normalizeReport(data) : null;
@@ -226,8 +248,13 @@ export async function previewStatement(file: File, title: string): Promise<void>
 
 /** Native share sheet: WhatsApp, Mail, Messages, AirDrop, Telegram… */
 export async function shareStatement(file: File, title: string): Promise<void> {
-  if (!(await Sharing.isAvailableAsync())) throw new AppError('share_unavailable', 'Sharing isn’t available on this device.');
-  await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `Share ${title}` });
+  if (!(await Sharing.isAvailableAsync()))
+    throw new AppError('share_unavailable', 'Sharing isn’t available on this device.');
+  await Sharing.shareAsync(file.uri, {
+    mimeType: 'application/pdf',
+    UTI: 'com.adobe.pdf',
+    dialogTitle: `Share ${title}`,
+  });
 }
 
 /**
@@ -253,6 +280,48 @@ export async function saveStatementToDevice(file: File, title: string): Promise<
   const copy = dir.createFile(file.name.replace(/\.pdf$/i, ''), 'application/pdf');
   await copy.write(await file.bytes());
   return 'Saved to the folder you chose';
+}
+
+/**
+ * Bring saved statements back in line with the ledger. A statement stores its
+ * totals and caches its PDF when it's made, so clearing, deleting, editing or
+ * a family member's new entry can leave it showing old amounts. For each
+ * statement this re-reads the period summary (one RPC) and, if anything
+ * changed, corrects the totals (in the database when it's the user's own row;
+ * RLS doesn't allow updating others') and deletes the cached PDF so it's
+ * rebuilt from current entries the next time it's opened.
+ */
+export async function healStatements(
+  reports: MonthlyReport[],
+  userId: string,
+): Promise<{ reports: MonthlyReport[]; changed: number }> {
+  const out = [...reports];
+  let changed = 0;
+  const BATCH = 4;
+  for (let i = 0; i < reports.length; i += BATCH) {
+    await Promise.all(
+      reports.slice(i, i + BATCH).map(async (report, j) => {
+        try {
+          const live = await fetchPeriodSummary(
+            { start: report.period_start, end: report.period_end },
+            report.household_id,
+          );
+          if (statementMatchesLedger(report, live)) return;
+          const totals = totalsFromSummary(live);
+          out[i + j] = { ...report, ...totals };
+          changed += 1;
+          const file = localStatementFile(report.file_name);
+          if (file.exists) file.delete();
+          if (report.user_id === userId) {
+            await supabase.from('monthly_reports').update(totals).eq('id', report.id);
+          }
+        } catch {
+          // Leave this one as it was; the next load tries again.
+        }
+      }),
+    );
+  }
+  return { reports: out, changed };
 }
 
 export async function deleteStatement(report: MonthlyReport): Promise<void> {

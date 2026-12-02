@@ -1,7 +1,7 @@
 import { addMonths, format, startOfMonth } from 'date-fns';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { BellRing, CalendarRange, FileText, Sparkles } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, Linking, RefreshControl, View } from 'react-native';
 
 import { StatementCard } from '@/components/reports/StatementCard';
@@ -50,10 +50,14 @@ export default function ReportsScreen() {
 
   const refresh = useCallback(() => {
     if (scope) void load(scope);
-    getNotificationPermission().then(setPermission).catch(() => undefined);
+    getNotificationPermission()
+      .then(setPermission)
+      .catch(() => undefined);
   }, [scope, load]);
 
-  useEffect(refresh, [refresh]);
+  // Reload (and correct out-of-date statements) every time the tab is shown,
+  // e.g. right after clearing entries in Profile.
+  useFocusEffect(refresh);
 
   const toggleMonthly = async (next: boolean) => {
     try {
@@ -71,10 +75,14 @@ export default function ReportsScreen() {
 
   const enableNotifications = async () => {
     if (permission === 'denied') {
-      Alert.alert('Notifications are off', 'Turn on notifications for this app in Settings to get the 1st-of-month reminder.', [
-        { text: 'Not now', style: 'cancel' },
-        { text: 'Open Settings', onPress: () => void Linking.openSettings() },
-      ]);
+      Alert.alert(
+        'Notifications are off',
+        'Turn on notifications for this app in Settings to get the 1st-of-month reminder.',
+        [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+        ],
+      );
       return;
     }
     if (await requestNotificationPermission()) {
@@ -101,7 +109,12 @@ export default function ReportsScreen() {
   };
 
   return (
-    <Screen bottomInset={bottomInset} refreshControl={<RefreshControl refreshing={loading && reports.length > 0} onRefresh={refresh} tintColor={colors.accent} />}>
+    <Screen
+      bottomInset={bottomInset}
+      refreshControl={
+        <RefreshControl refreshing={loading && reports.length > 0} onRefresh={refresh} tintColor={colors.accent} />
+      }
+    >
       <View style={{ gap: spacing.xl }}>
         <View style={{ gap: spacing.xs }}>
           <Text variant="h1" accessibilityRole="header">
@@ -165,11 +178,22 @@ export default function ReportsScreen() {
         <View style={{ gap: spacing.md }}>
           <Text variant="h3">Archive</Text>
           {reports.length === 0 && !loading ? (
-            <View style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xxxl, borderRadius: radii.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border }}>
+            <View
+              style={{
+                alignItems: 'center',
+                gap: spacing.md,
+                paddingVertical: spacing.xxxl,
+                borderRadius: radii.lg,
+                borderWidth: 1,
+                borderStyle: 'dashed',
+                borderColor: colors.border,
+              }}
+            >
               <FileText size={32} color={colors.textTertiary} />
               <Text variant="bodyStrong">No statements yet</Text>
               <Text variant="caption" color="textSecondary" align="center" style={{ maxWidth: 280 }}>
-                Your first monthly statement arrives on {format(nextStatement, 'MMMM d')}. You can create one for any date range now.
+                Your first monthly statement arrives on {format(nextStatement, 'MMMM d')}. You can create one for any
+                date range now.
               </Text>
             </View>
           ) : (

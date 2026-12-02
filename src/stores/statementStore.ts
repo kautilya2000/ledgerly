@@ -3,11 +3,12 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { listReports } from '@/services/reports';
-import { deleteStatement, generateStatement, type StatementContext } from '@/services/statements';
+import { deleteStatement, generateStatement, healStatements, type StatementContext } from '@/services/statements';
 import type { LedgerScope } from '@/services/transactions';
 import type { DateRange, MonthlyReport } from '@/types/domain';
 
 import { scopeKey } from './ledgerStore';
+import { useSessionStore } from './sessionStore';
 
 interface StatementState {
   scopeKey: string;
@@ -43,8 +44,21 @@ export const useStatementStore = create<StatementState>()(
         try {
           const reports = await listReports(scope);
           if (get().scopeKey === key) set({ reports });
+          // Correct statements whose entries changed since they were made (cleared, edited, deleted…).
+          const userId = useSessionStore.getState().user?.id;
+          if (userId && reports.length > 0) {
+            const healed = await healStatements(reports, userId);
+            if (healed.changed > 0 && get().scopeKey === key) {
+              const byId = new Map(healed.reports.map((r) => [r.id, r]));
+              set((s) => ({
+                reports: s.reports.map((r) => byId.get(r.id) ?? r),
+                announced: s.announced.map((r) => byId.get(r.id) ?? r),
+              }));
+            }
+          }
         } catch (error) {
-          if (get().scopeKey === key) set({ error: error instanceof Error ? error.message : 'Could not load statements' });
+          if (get().scopeKey === key)
+            set({ error: error instanceof Error ? error.message : 'Could not load statements' });
         } finally {
           if (get().scopeKey === key) set({ loading: false });
         }
@@ -62,7 +76,8 @@ export const useStatementStore = create<StatementState>()(
         return report;
       },
 
-      announce: (report) => set((s) => ({ announced: [report, ...s.announced.filter((r) => r.id !== report.id)].slice(0, 4) })),
+      announce: (report) =>
+        set((s) => ({ announced: [report, ...s.announced.filter((r) => r.id !== report.id)].slice(0, 4) })),
 
       dismiss: (reportId) =>
         set((s) => ({
@@ -72,7 +87,10 @@ export const useStatementStore = create<StatementState>()(
 
       remove: async (report) => {
         await deleteStatement(report);
-        set((s) => ({ reports: s.reports.filter((r) => r.id !== report.id), announced: s.announced.filter((r) => r.id !== report.id) }));
+        set((s) => ({
+          reports: s.reports.filter((r) => r.id !== report.id),
+          announced: s.announced.filter((r) => r.id !== report.id),
+        }));
       },
 
       reset: () => set({ scopeKey: 'none', reports: [], announced: [], error: null, loading: false }),
