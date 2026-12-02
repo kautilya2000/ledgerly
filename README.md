@@ -190,7 +190,7 @@ On a phone's first visit to Home, a short spotlight tour points out the balance 
 
 ## Android Auto
 
-**Profile → Log from Android Auto** keeps a “Jarvis” conversation in your notifications. In the car, open it and reply by voice, e.g. “50 dollars at Sam’s Club for fuel”: Jarvis saves it straight away and the car reads back “Logged $50 debit at Sam’s Club under Fuel”. Reply “undo” to remove the last one. You can try it from the phone too: reply to the Jarvis notification.
+**Profile → Log from Android Auto** keeps a “Jarvis” conversation in your notifications. In the car, open it and reply by voice, e.g. “50 dollars at Sam’s Club for fuel”: Jarvis saves it straight away and the car reads back “Logged $50 debit at Sam’s Club under Fuel”. Reply “undo that” to remove the last one (a single word like “undo” is easily misheard in the car). You can try it from the phone too: reply to the Jarvis notification.
 
 It's a standard messaging notification with a voice-reply action (`modules/car-jarvis`); the reply runs a background task that parses and saves it (`src/services/quickLog.ts`). Because Ledgerly isn't on Google Play, Android Auto only shows its messages after a one-time switch: Android Auto settings → tap **Version** 10 times → ⋮ → **Developer settings** → enable **Unknown sources**.
 

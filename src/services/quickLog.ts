@@ -158,7 +158,8 @@ export async function handleCarReply(text: string): Promise<string> {
     if (outcome.status === 'failed') return outcome.reply;
     if (outcome.status === 'confirm') return NO_AMOUNT_REPLY; // not reachable with alwaysSave
     await AsyncStorage.setItem(LAST_CAR_ENTRY_KEY, outcome.tx.id);
-    return `${outcome.reply} Reply “undo” to remove it.`;
+    // A single word is easily misheard in the car ("undo" came back as "fondue" in testing).
+    return `${outcome.reply} Reply “undo that” to remove it.`;
   } catch (error) {
     return toAppError(error).message;
   }
