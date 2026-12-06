@@ -1,5 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
-import { Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 
 import { handleCarReply } from './quickLog';
 
@@ -26,6 +27,31 @@ export async function startCarConversation(): Promise<void> {
 /** Put the conversation back if it was dismissed (call on app launch while the setting is on). */
 export async function ensureCarConversation(): Promise<void> {
   await native?.ensure(CAR_GREETING);
+}
+
+/**
+ * Android Auto only shows conversations with a message from the current
+ * drive, so Jarvis greets when the car connects. Noticing that needs the
+ * car's Bluetooth connection, which on Android 12+ is a "Nearby devices"
+ * permission. Returns false if the user says no (then opening Ledgerly in the
+ * car still works).
+ */
+export async function requestCarConnectPermission(): Promise<boolean> {
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 31) return true;
+  const permission = PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT;
+  if (await PermissionsAndroid.check(permission)) return true;
+  await AsyncStorage.setItem(BT_ASKED_KEY, '1');
+  return (await PermissionsAndroid.request(permission)) === PermissionsAndroid.RESULTS.GRANTED;
+}
+
+const BT_ASKED_KEY = 'ledgerly.car.bluetooth-asked';
+
+/** Ask once for people who turned the setting on before the permission existed. */
+export async function requestCarConnectPermissionOnce(): Promise<void> {
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 31) return;
+  if (await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT)) return;
+  if (await AsyncStorage.getItem(BT_ASKED_KEY)) return;
+  await requestCarConnectPermission();
 }
 
 export async function stopCarConversation(): Promise<void> {

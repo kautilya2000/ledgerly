@@ -1,9 +1,27 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Wake on the car's Bluetooth connection to greet in Android Auto (Android 12+ asks the user). -->
+  <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+  <!-- Read Android Auto's connection state (the provider androidx.car.app's CarConnection uses). -->
+  <queries>
+    <provider android:authorities="androidx.car.app.connection" />
+  </queries>
+
   <application>
     <!-- Voice replies from the Jarvis conversation (Android Auto or the phone). -->
     <receiver android:name="expo.modules.carjarvis.CarReplyReceiver" android:exported="false" />
     <!-- Runs the "LedgerlyCarReply" JS task that parses and saves the reply. -->
     <service android:name="expo.modules.carjarvis.CarReplyTaskService" android:exported="false" />
+
+    <!-- A drive is starting: greet in Android Auto so Jarvis shows as a new message. -->
+    <receiver android:name="expo.modules.carjarvis.CarConnectReceiver" android:exported="true">
+      <intent-filter>
+        <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+        <action android:name="androidx.car.app.connection.action.CAR_CONNECTION_UPDATED" />
+      </intent-filter>
+    </receiver>
+
     <!-- Tells Android Auto this app posts messaging notifications it can read aloud and reply to. -->
     <meta-data
         android:name="com.google.android.gms.car.application"

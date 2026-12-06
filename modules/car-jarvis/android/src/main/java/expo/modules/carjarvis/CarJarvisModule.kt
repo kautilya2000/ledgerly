@@ -11,6 +11,7 @@ class CarJarvisModule : Module() {
   /** Start a fresh conversation with Jarvis's greeting (posted silently). */
   @JS
   suspend fun start(greeting: String) {
+    CarConversation.enable(androidContext, greeting)
     CarConversation.clear(androidContext)
     CarConversation.append(androidContext, fromJarvis = true, text = greeting)
     CarConversation.post(androidContext, alert = false)
@@ -19,6 +20,12 @@ class CarJarvisModule : Module() {
   /** Re-post the conversation if it was swiped away (e.g. on app launch), keeping its history. */
   @JS
   suspend fun ensure(greeting: String) {
+    CarConversation.enable(androidContext, greeting)
+    if (CarDriveWatcher.isProjecting(androidContext)) {
+      // Opened the app while connected to the car: make sure the car shows Jarvis.
+      CarConversation.greetForDrive(androidContext)
+      if (CarConversation.isPosted(androidContext)) return
+    }
     if (CarConversation.isPosted(androidContext)) return
     if (CarConversation.messages(androidContext).isEmpty()) {
       CarConversation.append(androidContext, fromJarvis = true, text = greeting)
@@ -35,6 +42,8 @@ class CarJarvisModule : Module() {
 
   @JS
   suspend fun stop() {
+    CarConversation.disable(androidContext)
+    CarDriveWatcher.cancel(androidContext)
     CarConversation.cancel(androidContext)
     CarConversation.clear(androidContext)
   }

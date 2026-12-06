@@ -27,7 +27,12 @@ import { MemberStack } from '@/components/household/MemberStack';
 import { Avatar, Card, InlineMessage, ListRow, Screen, SegmentedControl, Text } from '@/components/ui';
 import { flagEmoji, getCountry } from '@/constants/countries';
 import { getJarvisLanguage, JARVIS_LANGUAGES, type JarvisLanguageCode } from '@/constants/jarvisLanguages';
-import { isCarJarvisAvailable, startCarConversation, stopCarConversation } from '@/services/carJarvis';
+import {
+  isCarJarvisAvailable,
+  requestCarConnectPermission,
+  startCarConversation,
+  stopCarConversation,
+} from '@/services/carJarvis';
 import { canPinJarvisShortcut, pinJarvisShortcut } from '@/services/homeShortcut';
 import { requestNotificationPermission } from '@/services/notifications';
 import { toAppError } from '@/services/errors';
@@ -98,12 +103,14 @@ export default function ProfileScreen() {
       );
       return;
     }
+    const seesCar = await requestCarConnectPermission().catch(() => false);
     setCarEnabled(true);
     await startCarConversation().catch(() => undefined);
     toast.show({
       durationMs: 9000,
-      message:
-        'Jarvis is ready for Android Auto. In the car, open the Jarvis message and reply with an expense. First time only: in Android Auto settings, tap Version 10 times, then ⋮ → Developer settings → Unknown sources.',
+      message: seesCar
+        ? 'Jarvis is ready for Android Auto. When your phone connects to the car, Jarvis sends a message: tap it (or say “reply”) and speak an expense. First time only: in Android Auto settings, tap Version 10 times, then ⋮ → Developer settings → Unknown sources.'
+        : 'Jarvis is ready, but without “Nearby devices” it can’t tell when you’re in the car. Open Ledgerly on your phone once after connecting, and Jarvis will show up in Android Auto.',
     });
   };
 
@@ -421,7 +428,7 @@ export default function ProfileScreen() {
             {isCarJarvisAvailable ? (
               <ListRow
                 title="Log from Android Auto"
-                subtitle="Keeps a “Jarvis” conversation in your notifications. In the car, reply to it by voice to log an expense; Jarvis reads back what it saved."
+                subtitle="When your phone connects to Android Auto, Jarvis sends you a message. Reply by voice to log an expense, even while driving; Jarvis reads back what it saved."
                 icon={<Car size={18} color={colors.accent} />}
                 switchValue={carEnabled}
                 onSwitchChange={(v) => void toggleCar(v)}

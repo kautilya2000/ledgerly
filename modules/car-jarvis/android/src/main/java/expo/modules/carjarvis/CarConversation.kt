@@ -29,6 +29,12 @@ object CarConversation {
 
   private const val PREFS = "ledgerly_car_conversation"
   private const val KEY_MESSAGES = "messages"
+  private const val KEY_ENABLED = "enabled"
+  private const val KEY_GREETING = "greeting"
+  private const val KEY_LAST_DRIVE_GREETING = "last_drive_greeting"
+
+  /** Don't greet twice for the same drive (several Bluetooth events arrive on connect), unless it was dismissed. */
+  private const val DRIVE_GREETING_GAP_MS = 3 * 60 * 1000L
   private const val MAX_MESSAGES = 8
 
   data class Message(val fromJarvis: Boolean, val text: String, val time: Long)
@@ -53,6 +59,39 @@ object CarConversation {
 
   fun clear(ctx: Context) {
     prefs(ctx).edit().remove(KEY_MESSAGES).apply()
+  }
+
+  /** "Log from Android Auto" is on; remembers the greeting so native code can greet without JS. */
+  fun enable(ctx: Context, greeting: String) {
+    prefs(ctx).edit().putBoolean(KEY_ENABLED, true).putString(KEY_GREETING, greeting).apply()
+    android.util.Log.i(CarDriveWatcher.TAG, "Log from Android Auto: on")
+  }
+
+  fun disable(ctx: Context) {
+    prefs(ctx).edit().remove(KEY_ENABLED).remove(KEY_LAST_DRIVE_GREETING).apply()
+  }
+
+  fun isEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_ENABLED, false)
+
+  /**
+   * Android Auto only lists conversations that got a message during the
+   * current drive ("No new messages during this drive"), so a greeting posted
+   * earlier on the phone doesn't show in the car. Called when Android Auto
+   * connects: start a fresh conversation with an announced greeting.
+   */
+  fun greetForDrive(ctx: Context) {
+    if (!isEnabled(ctx)) return
+    val now = System.currentTimeMillis()
+    val last = prefs(ctx).getLong(KEY_LAST_DRIVE_GREETING, 0L)
+    if (now - last in 0 until DRIVE_GREETING_GAP_MS && isPosted(ctx)) {
+      android.util.Log.i(CarDriveWatcher.TAG, "already greeted for this drive")
+      return
+    }
+    val greeting = prefs(ctx).getString(KEY_GREETING, null) ?: return
+    prefs(ctx).edit().putLong(KEY_LAST_DRIVE_GREETING, now).apply()
+    clear(ctx)
+    append(ctx, fromJarvis = true, text = greeting)
+    post(ctx, alert = true)
   }
 
   fun isPosted(ctx: Context): Boolean {
@@ -96,7 +135,9 @@ object CarConversation {
     val replyPending = PendingIntent.getBroadcast(
       ctx,
       1,
-      Intent(ctx, CarReplyReceiver::class.java).setAction(ACTION_REPLY).setPackage(ctx.packageName),
+      Intent(ctx, CarReplyReceiver::class.java).setAction(ACTION_REPLY).setPackage(ctx.packageName)
+        // Foreground: otherwise Android (and vivo's freezer) can hold the reply indefinitely while the app is cached.
+        .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
       PendingIntent.FLAG_UPDATE_CURRENT or mutable,
     )
     val replyAction = NotificationCompat.Action.Builder(IconCompat.createWithResource(ctx, icon), "Reply", replyPending)
@@ -109,7 +150,7 @@ object CarConversation {
     val readPending = PendingIntent.getBroadcast(
       ctx,
       2,
-      Intent(ctx, CarReplyReceiver::class.java).setAction(ACTION_MARK_READ).setPackage(ctx.packageName),
+      Intent(ctx, CarReplyReceiver::class.java).setAction(ACTION_MARK_READ).setPackage(ctx.packageName).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
       PendingIntent.FLAG_UPDATE_CURRENT or immutable,
     )
     val readAction = NotificationCompat.Action.Builder(IconCompat.createWithResource(ctx, icon), "Mark as read", readPending)
