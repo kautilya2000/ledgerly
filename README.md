@@ -11,6 +11,31 @@ Expo (SDK 58, React Native 0.88, TypeScript) app for iOS and Android: debit expe
 
 On first launch the app asks you to connect to your family's free Supabase project: see [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md). iOS has no prebuilt download; build it from source with `npx expo run:ios`.
 
+## How Jarvis works
+
+Jarvis turns one spoken sentence into a saved transaction. An LLM does the understanding, and deterministic code around it keeps the result safe to write to the database.
+
+```mermaid
+flowchart LR
+    A[Speech on device] --> B[Transcript]
+    B --> C{Online and LLM configured?}
+    C -- yes --> D[parse-intent Edge Function<br/>Gemini or Groq, JSON schema output]
+    C -- no, or 6 s timeout --> E[Offline parser<br/>src/domain/voiceParser.ts]
+    D --> F[Server-side validation<br/>categories, dates, amount, confidence 0 to 1]
+    F --> G[Merge with offline parse<br/>transcript amount wins on conflict]
+    E --> H{Confidence of 85% or more?}
+    G --> H
+    H -- yes --> I[Save to Supabase, with RLS and client_ref]
+    H -- no --> J[Ask the user to confirm]
+```
+
+- **Structured output, then validation.** The model must answer in a fixed JSON schema, and the Edge Function still checks every field before the app sees it.
+- **No made-up amounts.** If the model's amount differs from the figure you said, the app keeps your figure and asks you to confirm.
+- **Always works.** No network, no key, or a slow model falls back to the offline parser, so logging never depends on the LLM.
+- **Safe writes.** Row-level security keeps each household's data apart, and a `client_ref` on every voice entry stops duplicates. The LLM key lives in Supabase secrets, never in the app.
+
+The full details are under [Jarvis voice assistant](#jarvis-voice-assistant).
+
 ## Project layout
 
 ```
