@@ -3,11 +3,12 @@ import { memo, useMemo, useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { resolveCategoryVisual, type CategoryVisual, type CategoryVisualInput } from '@/domain/categoryEngine';
-import { faviconUrl, resolveMerchant } from '@/domain/merchants';
+import { faviconFallbackUrl, faviconUrl, resolveMerchant } from '@/domain/merchants';
+import { useBrandDomain } from '@/services/brandLogos';
 import { useTheme } from '@/theme';
 
-/** Domains whose favicon failed to load this session — don't retry them in every row. */
-const failedDomains = new Set<string>();
+/** Domains whose logo failed to load this session (1: Google's icon, 2: both sources) — not retried in every row. */
+const failedDomains = new Map<string, 1 | 2>();
 
 export interface CategoryBadgeProps {
   visual: CategoryVisual;
@@ -77,13 +78,17 @@ export const CategoryIconEngine = memo(function CategoryIconEngine({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [input.type, input.categorySlug, input.categoryName, input.categoryIcon, input.categoryColor, input.merchant, input.notes],
   );
-  const domain = useMemo(
+  const knownDomain = useMemo(
     () => (showLogo ? (merchantDomain ?? resolveMerchant(input.merchant)?.domain ?? null) : null),
     [showLogo, merchantDomain, input.merchant],
   );
-  const [failedFor, setFailedFor] = useState<string | null>(null);
-  // Rows are recycled in lists, so failure is tracked per domain, not per mount.
-  const failed = !domain || failedFor === domain || failedDomains.has(domain);
+  // Any other brand named in a debit is looked up online once ("Ameren", "First Watch").
+  const lookedUp = useBrandDomain(showLogo && !knownDomain && input.type === 'debit' ? input.merchant : null);
+  const domain = knownDomain ?? lookedUp;
+  // Rows are recycled in lists, so failures are tracked per domain, not per mount.
+  const [failure, setFailure] = useState<{ domain: string; stage: 1 | 2 } | null>(null);
+  const stage = domain ? Math.max(failedDomains.get(domain) ?? 0, failure?.domain === domain ? failure.stage : 0) : 0;
+  const failed = !domain || stage === 2;
 
   if (!domain || failed) {
     return (
@@ -110,15 +115,17 @@ export const CategoryIconEngine = memo(function CategoryIconEngine({
         }}
       >
         <Image
-          source={{ uri: faviconUrl(domain) }}
+          source={{ uri: stage === 1 ? faviconFallbackUrl(domain) : faviconUrl(domain) }}
           style={{ width: size * 0.62, height: size * 0.62 }}
           contentFit="contain"
           cachePolicy="disk"
           transition={120}
-          recyclingKey={domain}
+          recyclingKey={`${domain}:${stage}`}
           onError={() => {
-            failedDomains.add(domain);
-            setFailedFor(domain);
+            // Google first, then DuckDuckGo's icon, then the category badge.
+            const next = stage === 0 ? 1 : 2;
+            failedDomains.set(domain, next);
+            setFailure({ domain, stage: next });
           }}
         />
       </View>

@@ -7,7 +7,7 @@ Expo (SDK 58, React Native 0.88, TypeScript) app for iOS and Android: debit expe
 
 ## Download
 
-**Android:** [**Download Ledgerly-1.0.7.apk**](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.7/Ledgerly-1.0.7.apk) (87 MB, Android 7.0+). Install notes are on the [release page](https://github.com/kautilya2000/ledgerly/releases/latest), and the steps are under [Installing the Android APK](#installing-the-android-apk) below.
+**Android:** [**Download Ledgerly-1.0.8.apk**](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.8/Ledgerly-1.0.8.apk) (87 MB, Android 7.0+). Install notes are on the [release page](https://github.com/kautilya2000/ledgerly/releases/latest), and the steps are under [Installing the Android APK](#installing-the-android-apk) below.
 
 On first launch the app asks you to connect to your family's free Supabase project: see [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md). iOS has no prebuilt download; build it from source with `npx expo run:ios`.
 
@@ -137,7 +137,9 @@ The Google button only appears when `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` is set.
 ## Ledger, icons & dashboard
 
 **Category icons.** `CategoryIconEngine` decides what each entry shows:
-- **Known merchant:** about 110 US and Indian brands map to a website. For these it shows the logo from Google's free favicon service, with a small category badge in the corner.
+- **Known merchant:** about 200 US, Indian and German brands map to a website. For these it shows the logo from Google's free favicon service (DuckDuckGo's icon if Google has none), with a small category badge in the corner.
+- **Any other brand:** an expense description that looks like a brand ("Ameren Power Bill", "First Watch", "GQT Movie") is searched once in Clearbit's free company directory, and the website it finds gives the logo. Only the description is sent, never amounts, dates or income; everyday words ("Coffee", "Room Rent", "Water") are never sent. Each answer is remembered on the phone (`src/services/brandLogos.ts`).
+- **An item named:** "Coffee", "Pizza", "Movie" and similar get their own symbol in the category's colour, when it fits the category.
 - **Everything else:** the category symbol in its colour, for example Fuel (amber), Medication (teal), Groceries (blue), Dining (coral), Utilities (purple), Rent (indigo) and Salary (green).
 - **Doctor or hospital visits** get a pulse icon instead of a pill.
 
@@ -215,7 +217,7 @@ On a phone's first visit to Home, a short spotlight tour points out the balance 
 
 ## Android Auto
 
-**Profile → Log from Android Auto** turns on a “Jarvis” conversation. When your phone connects to Android Auto, Jarvis sends a fresh greeting so the conversation shows up in the car (Android Auto only lists messages from the current drive). Open it and reply by voice, even while driving, e.g. “50 dollars at Sam’s Club for fuel”: Jarvis saves it straight away and the car reads back “Logged $50 debit at Sam’s Club under Fuel”. Reply “undo that” to remove the last one (a single word like “undo” is easily misheard in the car). You can try it from the phone too: reply to the Jarvis notification.
+**Profile → Log from Android Auto** turns on a “Jarvis” conversation. When your phone connects to Android Auto, Jarvis sends a fresh greeting so the conversation shows up in the car (Android Auto only lists messages from the current drive). Open it and reply by voice, even while driving, e.g. “50 dollars at Sam’s Club for fuel”: Jarvis saves it straight away and the car reads back “Logged $50 debit at Sam’s Club under Fuel”. Reply “undo that” to remove the last one (a single word like “undo” is easily misheard in the car). Jarvis is only in your notifications during a drive: opening Ledgerly outside the car, or the car disconnecting, removes it.
 
 It's a standard messaging notification with a voice-reply action (`modules/car-jarvis`); the reply runs a background task that parses and saves it (`src/services/quickLog.ts`). Ledgerly notices the drive starting from the car's Bluetooth connection, so Android 12+ asks for the **Nearby devices** permission; without it, open Ledgerly once on the phone after connecting. Because Ledgerly isn't on Google Play, Android Auto only shows its messages after a one-time switch: Android Auto settings → tap **Version** 10 times → ⋮ → **Developer settings** → enable **Unknown sources**.
 
@@ -229,7 +231,7 @@ For privacy the widget shows **no balances, amounts or names**, because anyone h
 
 ## Installing the Android APK
 
-**Quickest:** download [Ledgerly-1.0.7.apk](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.7/Ledgerly-1.0.7.apk) from the [latest release](https://github.com/kautilya2000/ledgerly/releases/latest) on the phone, then go to step 3.
+**Quickest:** download [Ledgerly-1.0.8.apk](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.8/Ledgerly-1.0.8.apk) from the [latest release](https://github.com/kautilya2000/ledgerly/releases/latest) on the phone, then go to step 3.
 
 1. Or build it yourself (needs Android Studio's SDK and JDK 17–21):
    ```bash

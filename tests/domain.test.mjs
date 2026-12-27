@@ -97,3 +97,59 @@ test('amount parsing and formatting', () => {
   assert.equal(formatMoney(4500, { currency: 'USD', sign: 'credit' }), '+$4,500.00');
   assert.equal(formatMoney(-12.5, { currency: 'USD' }), '−$12.50');
 });
+
+test('item named in the description picks its own symbol, keeping the category color', async () => {
+  const { itemIconFor } = await import(`${R}/src/domain/itemIcons.ts`);
+  assert.equal(itemIconFor('Coffee Mug'), 'Coffee');
+  assert.equal(itemIconFor('Pizza night'), 'Pizza');
+  assert.equal(itemIconFor('Hy-Vee'), undefined);
+  const coffee = resolveCategoryVisual({ type: 'debit', categorySlug: 'dining', merchant: 'Coffee' });
+  assert.equal(coffee.Icon, 'Coffee');
+  assert.equal(coffee.slug, 'dining');
+  // A brand with no keywords takes its usual category when the entry's is generic.
+  const nissan = resolveCategoryVisual({ type: 'debit', categorySlug: 'other_expense', merchant: 'Nissan' });
+  assert.equal(nissan.slug, 'transport');
+});
+
+const { shouldLookUpBrand, brandQueries, pickBrand, brandPart } = await import(`${R}/src/domain/brandLookup.ts`);
+
+test('brand lookup: brand-like descriptions are searched, everyday ones are not', () => {
+  for (const name of ['First Watch', 'Gqt Movie', 'Ameren Power Bill', 'Levelup', 'Mediacom']) {
+    assert.equal(shouldLookUpBrand(name), true, name);
+  }
+  for (const name of ['Coffee', 'Coffee Mug', 'Ice Cream', 'Room Rent', 'Grocery', 'Water', 'Dinner', 'Other Expense', 'Ai Course', 'Gas', 'Nov 22- Dec 5', '45', null, '']) {
+    assert.equal(shouldLookUpBrand(name), false, String(name));
+  }
+});
+
+test('brand lookup: searches the full name, then without trailing words, and accepts only an exact brand', () => {
+  assert.deepEqual(brandQueries('Ameren Power Bill'), ['ameren power bill', 'ameren']);
+  assert.deepEqual(brandQueries('Gqt Movie'), ['gqt movie', 'gqt']);
+  assert.equal(brandPart('Nissan Car Emi'), 'nissan');
+  const gqt = [
+    { name: 'GQ Taiwan', domain: 'gq.com.tw' },
+    { name: 'GQT Movies', domain: 'gqtmovies.com' },
+  ];
+  assert.equal(pickBrand(gqt, ['gqt movie'])?.domain, 'gqtmovies.com');
+  assert.equal(pickBrand(gqt, ['gqt']), null);
+  assert.equal(pickBrand([{ name: 'Hy-Vee', domain: 'hy-vee.com' }], ['hyvee'])?.domain, 'hy-vee.com');
+  assert.equal(pickBrand([{ name: 'Coffee or Die Magazine', domain: 'coffeeordie.com' }], ['coffee']), null);
+});
+
+test('item symbols only where they fit the category', () => {
+  const firstWatch = resolveCategoryVisual({ type: 'debit', categorySlug: 'dining', merchant: 'First Watch', notes: null });
+  assert.equal(firstWatch.Icon, 'Utensils');
+  const movie = resolveCategoryVisual({ type: 'debit', categorySlug: 'entertainment', merchant: 'Gqt Movie', notes: null });
+  assert.equal(movie.Icon, 'Film');
+  const watch = resolveCategoryVisual({ type: 'debit', categorySlug: 'other_expense', merchant: 'Watch', notes: null });
+  assert.equal(watch.Icon, 'Watch');
+});
+
+test('brand lookup: when companies share a name, only the one whose address is that name counts', () => {
+  const levelUp = [{ name: 'LevelUp', domain: 'thelevelup.com' }, { name: 'LevelUp', domain: 'levelup.com' }];
+  assert.equal(pickBrand(levelUp, ['levelup'])?.domain, 'levelup.com');
+  const shortys = [{ name: 'Shortys', domain: 'shortysapparel.co' }, { name: "Shorty's", domain: 'shortysinc.com' }];
+  assert.equal(pickBrand(shortys, ["shorty's"]), null);
+  assert.deepEqual(brandQueries('First Watch Breakfast'), ['first watch breakfast', 'first watch']);
+  assert.equal(resolveMerchant("Sam's Gas")?.domain, 'samsclub.com');
+});

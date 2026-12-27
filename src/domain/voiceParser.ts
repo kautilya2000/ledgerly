@@ -197,6 +197,17 @@ const CATEGORY_WORDS = new Set([
   'entertainment', 'education', 'salary', 'income', 'savings', 'expenses', 'expense', 'tips',
 ]);
 
+/**
+ * Labels that name a category rather than what was bought ("for fuel", "on groceries").
+ * Anything else after "for" ("for coffee", "for Nissan") is kept as the description.
+ */
+const CATEGORY_NAMES = new Set([
+  'fuel', 'gas', 'petrol', 'diesel', 'groceries', 'grocery', 'food', 'dining', 'rent', 'medicine', 'medication',
+  'medicines', 'pharmacy', 'bills', 'bill', 'utilities', 'utility', 'shopping', 'travel', 'transport', 'transportation',
+  'entertainment', 'education', 'salary', 'income', 'savings', 'expenses', 'expense', 'tips', 'other', 'misc',
+  'miscellaneous', 'other expense', 'other expenses', 'stuff', 'things', 'personal', 'household', 'family',
+]);
+
 const NOT_A_COUNTERPARTY = new RegExp(
   `^(?:cash|card|my\\s+card|credit\\s+card|debit\\s+card|upi|the\\s+bank|bank|${WEEKDAYS.join('|')}|${MONTHS.join('|')}|my\\s+account|account|total)$`,
 );
@@ -230,6 +241,39 @@ function extractCategoryLabel(text: string): string | null {
   return label;
 }
 
+/** Everything in a command that isn't who or what: verbs, currency, dates, payment, joining words. */
+const COMMAND_WORDS = new RegExp(
+  `\\b(?:please|can|could|you|i|i've|i'm|just|have|had|add(?:ed)?|log(?:ged)?|record(?:ed)?|enter|save|note|put|new|an?|the|my|some|` +
+    `me|of|for|on|at|to|from|in|with|via|by|using|under|as|and|is|was|it|this|that|spen[dt]|paid|pay|bought|buy|got|get|` +
+    `purchased?|charged?|costs?|debit(?:ed)?|expenses?|transaction|entry|amount|category|worth|total|` +
+    `cash|credit\\s+card|debit\\s+card|card|upi|gpay|google\\s+pay|phonepe|paytm|bank\\s+transfer|wire|zelle|ach|neft|imps|` +
+    `day\\s+before\\s+yesterday|yesterday|today|tonight|now|(?:this\\s+)?(?:morning|afternoon|evening)|` +
+    `(?:\\d+\\s+days?|(?:a|one)\\s+week)\\s+ago|last\\s+(?:week|night)|(?:(?:last|this)\\s+)?(?:${WEEKDAYS.join('|')})|` +
+    `${CURRENCY_WORDS}|cents?)(?![a-z0-9'])`,
+  'g',
+);
+
+/**
+ * A name said on its own, with no "at" or "for": "Shorty's $12.60", "add 15
+ * coffee mug". It's what's left once the rest of the command is taken out, and
+ * only when that is a short name rather than the remains of a sentence.
+ */
+function extractBareDescription(text: string, amountSpan: [number, number] | null, label: string | null): string | null {
+  let rest = amountSpan ? `${text.slice(0, amountSpan[0])} , ${text.slice(amountSpan[1])}` : text;
+  if (label) rest = rest.replace(CATEGORY_RE, ' , ');
+  const parts = rest
+    .replace(DATE_PHRASE_RE, ' , ')
+    .replace(COMMAND_WORDS, ' , ')
+    .split(/[,.!?;:]+(?=\s|$)/)
+    .map((part) => part.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  // One run of words is a name; several are pieces of a sentence.
+  const name = parts.length === 1 ? parts[0]! : null;
+  if (!name || !/^[a-z][a-z0-9 &'.-]*$/.test(name) || / \d/.test(name)) return null;
+  if (name.length < 3 || name.split(' ').length > 3) return null;
+  return CATEGORY_NAMES.has(name) ? null : name;
+}
+
 function extractPayment(text: string): PaymentMethod | null {
   return PAYMENT_PATTERNS.find(([re]) => re.test(text))?.[1] ?? null;
 }
@@ -242,7 +286,7 @@ export function parseVoiceCommand(transcript: string, today: Date = new Date()):
 
   const text = replaceNumberWords(original.toLowerCase().replace(/[‘’]/g, "'"));
   const { type, explicit: typeExplicit } = detectType(text);
-  const { amount, marked } = extractAmount(text);
+  const { amount, marked, span } = extractAmount(text);
   const { date, explicit: dateExplicit } = extractDate(text, today);
   const counterparty = extractCounterparty(text, replaceNumberWords(original), type);
   const label = extractCategoryLabel(text);
@@ -251,9 +295,21 @@ export function parseVoiceCommand(transcript: string, today: Date = new Date()):
   let slug = label ? categorySlugFromLabel(type, label) : DEFAULT_CATEGORY_SLUG[type];
   const fromLabel = Boolean(label) && slug !== DEFAULT_CATEGORY_SLUG[type];
   if (!fromLabel) slug = inferCategorySlug(type, text) ?? resolveMerchant(counterparty)?.category ?? DEFAULT_CATEGORY_SLUG[type];
+
+  // What was bought, when it isn't a category name: "$12 for coffee mug", "200 for Nissan".
+  const labelled = label?.replace(/^(?:a|an)\s+/, '') ?? null;
+  const named = labelled && !CATEGORY_NAMES.has(labelled) ? labelled : null;
+  const item = named ?? (counterparty ? null : extractBareDescription(text, span, label));
+  const description = type === 'debit' && item ? titleCase(item).replace(/\s+/g, ' ') : null;
+  const said = counterparty ?? description;
+  if (!fromLabel && !counterparty && description) {
+    slug = resolveMerchant(description)?.category ?? slug;
+  }
   const category = getSystemCategory(slug)?.name ?? (type === 'debit' ? 'Other Expense' : 'Other Income');
 
-  const merchant = type === 'debit' ? (resolveMerchant(counterparty)?.name ?? counterparty) : counterparty;
+  const merchant = type === 'debit' ? (resolveMerchant(said)?.name ?? said) : counterparty;
+  // Both a place and an item ("at Walmart for a coffee mug"): keep the item as a note.
+  const notes = counterparty && description && resolveMerchant(description)?.name !== merchant ? description : null;
 
   let confidence = 0.35;
   if (amount) confidence += marked ? 0.3 : 0.2;
@@ -271,7 +327,7 @@ export function parseVoiceCommand(transcript: string, today: Date = new Date()):
     date,
     confidence,
     paymentMethod: type === 'debit' ? extractPayment(text) : null,
-    notes: null,
+    notes,
   };
 
   if (!amount) return { ok: false, reason: 'no-amount', partial: { ...intent, amount: undefined } };

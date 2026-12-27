@@ -23,3 +23,11 @@ export const RECENT_TRANSACTIONS_LIMIT = 20;
 /** Google's free favicon service — used for merchant logos. */
 export const FAVICON_ENDPOINT = 'https://www.google.com/s2/favicons';
 export const FAVICON_SIZE = 128;
+/** Second favicon source, for sites Google has no icon for. */
+export const FAVICON_FALLBACK_ENDPOINT = 'https://icons.duckduckgo.com/ip3';
+/**
+ * Company-name search (Clearbit's free autocomplete, no key): finds the website
+ * of a brand the app doesn't know, so its logo can be shown. Only debit
+ * descriptions that look like a brand name are sent (see domain/brandLookup.ts).
+ */
+export const BRAND_SEARCH_ENDPOINT = 'https://autocomplete.clearbit.com/v1/companies/suggest';

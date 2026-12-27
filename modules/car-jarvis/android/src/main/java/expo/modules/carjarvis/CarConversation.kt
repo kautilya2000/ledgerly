@@ -94,6 +94,26 @@ object CarConversation {
     post(ctx, alert = true)
   }
 
+  /**
+   * Show Jarvis only while driving: in a drive, make sure the conversation is
+   * posted (Android Auto needs it); otherwise remove it from the phone.
+   */
+  fun syncWithDrive(ctx: Context) {
+    if (CarDriveWatcher.isProjecting(ctx)) {
+      if (!isPosted(ctx)) greetForDrive(ctx)
+    } else {
+      endDrive(ctx)
+    }
+  }
+
+  /** The drive is over (or the app was opened outside the car): take Jarvis off the phone. */
+  fun endDrive(ctx: Context) {
+    if (isPosted(ctx)) android.util.Log.i(CarDriveWatcher.TAG, "not in the car: removing the Jarvis notification")
+    cancel(ctx)
+    clear(ctx)
+    prefs(ctx).edit().remove(KEY_LAST_DRIVE_GREETING).apply()
+  }
+
   fun isPosted(ctx: Context): Boolean {
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     return nm.activeNotifications.any { it.id == NOTIFICATION_ID }

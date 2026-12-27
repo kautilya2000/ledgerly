@@ -428,7 +428,7 @@ export default function ProfileScreen() {
             {isCarJarvisAvailable ? (
               <ListRow
                 title="Log from Android Auto"
-                subtitle="When your phone connects to Android Auto, Jarvis sends you a message. Reply by voice to log an expense, even while driving; Jarvis reads back what it saved."
+                subtitle="When your phone connects to Android Auto, Jarvis sends you a message. Reply by voice to log an expense, even while driving; Jarvis reads back what it saved. The message is removed after the drive."
                 icon={<Car size={18} color={colors.accent} />}
                 switchValue={carEnabled}
                 onSwitchChange={(v) => void toggleCar(v)}

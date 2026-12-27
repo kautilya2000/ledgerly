@@ -46,3 +46,12 @@ test('draftFromIntent puts credit counterparties in source, not merchant', () =>
   assert.equal(draft.categorySlug, 'salary');
   assert.equal(draft.shareWithHousehold, true);
 });
+
+test('older voice entries show what was said after "for"', async () => {
+  const { describeEntry } = await import(`${R}/src/domain/entryDescription.ts`);
+  const base = { type: 'debit', merchant: null, source: null, notes: null, created_via: 'voice' };
+  assert.equal(describeEntry({ ...base, voice_transcript: 'Hey Jarvis 12.60 for coffee mug' }).counterparty, 'Coffee Mug');
+  assert.equal(describeEntry({ ...base, voice_transcript: 'add 40 for fuel' }).counterparty, null);
+  assert.equal(describeEntry({ ...base, merchant: 'Hy-Vee', voice_transcript: 'x' }).counterparty, 'Hy-Vee');
+  assert.equal(describeEntry({ ...base, created_via: 'manual', voice_transcript: '5 for pizza' }).counterparty, null);
+});

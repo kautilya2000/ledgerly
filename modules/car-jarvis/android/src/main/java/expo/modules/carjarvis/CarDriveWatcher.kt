@@ -29,6 +29,7 @@ object CarDriveWatcher {
   private const val COLUMN_STATE = "CarConnectionState"
   const val ACTION_CAR_CONNECTION_UPDATED = "androidx.car.app.connection.action.CAR_CONNECTION_UPDATED"
   const val ACTION_CHECK = "expo.modules.carjarvis.CHECK_DRIVE"
+  const val ACTION_CHECK_END = "expo.modules.carjarvis.CHECK_DRIVE_END"
   const val EXTRA_ATTEMPT = "attempt"
   const val TAG = "LedgerlyCar"
 
@@ -38,6 +39,7 @@ object CarDriveWatcher {
   /** Wireless Android Auto can take a minute or more after Bluetooth connects: ~4 minutes of checks. */
   private const val CHECK_EVERY_MS = 15_000L
   private const val MAX_ATTEMPTS = 16
+  private const val END_CHECK_DELAY_MS = 20_000L
 
   /** True while this phone is projecting to an Android Auto head unit. */
   fun isProjecting(ctx: Context): Boolean = try {
@@ -67,6 +69,32 @@ object CarDriveWatcher {
       return
     }
     scheduleCheck(ctx, attempt + 1)
+  }
+
+  /**
+   * A Bluetooth device disconnected. If it was the car, Android Auto stops
+   * shortly after: check once a little later and take Jarvis off the phone.
+   */
+  fun scheduleEndCheck(ctx: Context) {
+    if (!CarConversation.isEnabled(ctx) || !CarConversation.isPosted(ctx)) return
+    val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    val pi = PendingIntent.getBroadcast(
+      ctx,
+      47103,
+      Intent(ctx, CarConnectReceiver::class.java).setAction(ACTION_CHECK_END).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    try {
+      am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + END_CHECK_DELAY_MS, pi)
+    } catch (e: Exception) {
+      Log.w(TAG, "couldn't schedule the end-of-drive check", e)
+    }
+  }
+
+  fun checkEnd(ctx: Context) {
+    if (isProjecting(ctx)) return
+    Log.i(TAG, "Android Auto disconnected: drive over")
+    CarConversation.endDrive(ctx)
   }
 
   private fun checkIntent(ctx: Context, attempt: Int): PendingIntent = PendingIntent.getBroadcast(
@@ -101,7 +129,7 @@ object CarDriveWatcher {
   }
 }
 
-/** Woken by the car's Bluetooth, Android Auto's own broadcast (if it reaches us) and the re-check alarm. */
+/** Woken by the car's Bluetooth (connect and disconnect), Android Auto's own broadcast (if it reaches us) and the re-check alarms. */
 class CarConnectReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     Log.i(CarDriveWatcher.TAG, "car connect event: ${intent.action}")
@@ -109,6 +137,8 @@ class CarConnectReceiver : BroadcastReceiver() {
       BluetoothDevice.ACTION_ACL_CONNECTED,
       CarDriveWatcher.ACTION_CAR_CONNECTION_UPDATED -> CarDriveWatcher.check(context, 0)
       CarDriveWatcher.ACTION_CHECK -> CarDriveWatcher.check(context, intent.getIntExtra(CarDriveWatcher.EXTRA_ATTEMPT, 0))
+      BluetoothDevice.ACTION_ACL_DISCONNECTED -> CarDriveWatcher.scheduleEndCheck(context)
+      CarDriveWatcher.ACTION_CHECK_END -> CarDriveWatcher.checkEnd(context)
     }
   }
 }

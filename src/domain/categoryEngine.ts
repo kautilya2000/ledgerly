@@ -6,6 +6,8 @@ import { categoryHues, type CategoryHue } from '@/theme';
 import type { TransactionType } from '@/types/database';
 
 import { CATEGORY_ICONS, iconByName } from './iconRegistry';
+import { itemIconFits, itemIconFor } from './itemIcons';
+import { findKnownMerchant } from './merchants';
 import { keywordRegex, normalizeText } from './text';
 
 /**
@@ -165,26 +167,43 @@ function visualForSystem(slug: string, merchant?: string | null, notes?: string 
  * keywords when the category is generic ("Other") or custom without visuals.
  */
 export function resolveCategoryVisual(input: CategoryVisualInput): CategoryVisual {
+  const visual = resolveBaseVisual(input);
+  if (visual.custom) return visual.value;
+  // "Coffee" gets a coffee mug, "pizza" a slice: the item named beats the category's own symbol,
+  // when it's the kind of thing the category is for ("First Watch" under Dining keeps the fork and knife).
+  const item = itemIconFor(input.merchant, input.notes);
+  const generic = !input.categorySlug || input.categorySlug === DEFAULT_CATEGORY_SLUG[input.type];
+  return item && itemIconFits(item, visual.value.slug, generic) ? { ...visual.value, Icon: item } : visual.value;
+}
+
+function resolveBaseVisual(input: CategoryVisualInput): { value: CategoryVisual; custom: boolean } {
+  const result = (value: CategoryVisual, custom = false) => ({ value, custom });
   const { type, categorySlug, merchant, notes } = input;
   const isGeneric = !categorySlug || categorySlug === DEFAULT_CATEGORY_SLUG[type];
 
   if (categorySlug && !isGeneric) {
     const system = visualForSystem(categorySlug, merchant, notes);
-    if (system) return system;
+    if (system) return result(system);
 
-    // Custom category with its own icon/color.
+    // Custom category with its own icon/color: the user's choice, kept as is.
     const customIcon = iconByName(input.categoryIcon);
     if (customIcon && isHue(input.categoryColor)) {
-      return { Icon: customIcon, hue: input.categoryColor, label: input.categoryName ?? 'Custom', slug: categorySlug };
+      return result(
+        { Icon: customIcon, hue: input.categoryColor, label: input.categoryName ?? 'Custom', slug: categorySlug },
+        true,
+      );
     }
   }
 
-  const inferred = inferCategorySlug(type, merchant, notes, isGeneric ? null : input.categoryName);
+  // Keywords first, then the usual category of a known brand ("Nissan" → Transport).
+  const inferred =
+    inferCategorySlug(type, merchant, notes, isGeneric ? null : input.categoryName) ??
+    (type === 'debit' ? (findKnownMerchant(merchant)?.category ?? null) : null);
   if (inferred) {
     const visual = visualForSystem(inferred, merchant, notes);
-    if (visual) return { ...visual, label: input.categoryName ?? visual.label };
+    if (visual) return result({ ...visual, label: input.categoryName ?? visual.label });
   }
 
   const fallback = visualForSystem(DEFAULT_CATEGORY_SLUG[type], merchant, notes)!;
-  return { ...fallback, label: input.categoryName ?? fallback.label };
+  return result({ ...fallback, label: input.categoryName ?? fallback.label });
 }

@@ -8,29 +8,22 @@ import io.github.expo.modules.v2.react.androidContext
 /** JS API for the Android Auto "Jarvis" conversation (src/services/carJarvis.ts). */
 @ExpoModule("LedgerlyCarJarvis")
 class CarJarvisModule : Module() {
-  /** Start a fresh conversation with Jarvis's greeting (posted silently). */
+  /**
+   * "Log from Android Auto" turned on. Jarvis is only in the notifications
+   * during a drive: greet now if the car is already showing Android Auto,
+   * otherwise wait for the next drive (CarDriveWatcher).
+   */
   @JS
   suspend fun start(greeting: String) {
     CarConversation.enable(androidContext, greeting)
-    CarConversation.clear(androidContext)
-    CarConversation.append(androidContext, fromJarvis = true, text = greeting)
-    CarConversation.post(androidContext, alert = false)
+    CarConversation.syncWithDrive(androidContext)
   }
 
-  /** Re-post the conversation if it was swiped away (e.g. on app launch), keeping its history. */
+  /** On app open: keep Jarvis in the car during a drive, and off the phone's notifications otherwise. */
   @JS
   suspend fun ensure(greeting: String) {
     CarConversation.enable(androidContext, greeting)
-    if (CarDriveWatcher.isProjecting(androidContext)) {
-      // Opened the app while connected to the car: make sure the car shows Jarvis.
-      CarConversation.greetForDrive(androidContext)
-      if (CarConversation.isPosted(androidContext)) return
-    }
-    if (CarConversation.isPosted(androidContext)) return
-    if (CarConversation.messages(androidContext).isEmpty()) {
-      CarConversation.append(androidContext, fromJarvis = true, text = greeting)
-    }
-    CarConversation.post(androidContext, alert = false)
+    CarConversation.syncWithDrive(androidContext)
   }
 
   /** Jarvis's answer to a reply; announced so Android Auto reads it aloud. */

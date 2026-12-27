@@ -108,3 +108,44 @@ test('number words', () => {
   assert.equal(replaceNumberWords('add an expense'), 'add an expense');
   assert.equal(replaceNumberWords('a coffee for 5 k'), 'a coffee for 5000');
 });
+
+test('what was bought becomes the description when no store is said', () => {
+  const mug = parse('12.60 for coffee mug');
+  assert.equal(mug.merchant, 'Coffee Mug');
+  assert.equal(mug.notes, null);
+
+  const car = parse('spent 200 for nissan');
+  assert.equal(car.merchant, 'Nissan');
+  assert.equal(car.category, 'Transport');
+
+  const store = parse('paid 45 for hyvee');
+  assert.equal(store.merchant, 'Hy-Vee');
+  assert.equal(store.category, 'Groceries');
+
+  // A category name is still a category, not a description.
+  const fuel = parse('add 40 for fuel');
+  assert.equal(fuel.merchant, null);
+  assert.equal(fuel.category, 'Fuel');
+});
+
+test('store and item: the store is the merchant, the item a note', () => {
+  const i = parse('$5 at Starbucks for a latte');
+  assert.equal(i.merchant, 'Starbucks');
+  assert.equal(i.notes, 'Latte');
+  assert.equal(parse('50 at hy vee').merchant, 'Hy-Vee');
+});
+
+test('a name said without "at" or "for" is kept as the description', () => {
+  assert.equal(parse("Shorty's $12.60").merchant, "Shorty's");
+  assert.equal(parse('12.60 coffee mug').merchant, 'Coffee Mug');
+  assert.equal(parse('bought a coffee mug for 12.60').merchant, 'Coffee Mug');
+  assert.equal(parse("add 15 shorty's yesterday with cash").merchant, "Shorty's");
+  assert.equal(parse('philips 145').merchant, 'Philips');
+  const hyvee = parse('45 for hyvee');
+  assert.equal(hyvee.merchant, 'Hy-Vee');
+  assert.equal(hyvee.notes, null);
+  // Amounts alone, category names and leftovers of a sentence are not names.
+  for (const said of ['50', 'spent 50', 'add an expense of $50', 'I paid 45 dollars', '50 bucks fuel', 'add 50 to groceries', 'spent 30 on december 3', '5 star hotel 200', 'please remember that the kids had fun and it cost 50']) {
+    assert.equal(parse(said).merchant, null, said);
+  }
+});

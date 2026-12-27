@@ -7,6 +7,7 @@ import Animated, { Extrapolation, interpolate, useAnimatedStyle, type SharedValu
 
 import { CategoryIconEngine } from '@/components/category/CategoryIconEngine';
 import { needsConversionHint } from '@/domain/currency';
+import { describeEntry } from '@/domain/entryDescription';
 import { Money, Text } from '@/components/ui';
 import { spacing, useTheme } from '@/theme';
 import type { Transaction } from '@/types/domain';
@@ -82,7 +83,8 @@ export const TransactionRow = memo(function TransactionRow({
 }: TransactionRowProps) {
   const { colors } = useTheme();
   const swipeRef = useRef<SwipeableMethods>(null);
-  const title = (tx.type === 'debit' ? tx.merchant : tx.source) || tx.category.name;
+  const described = describeEntry(tx);
+  const title = described.counterparty || tx.category.name;
   const meta = [tx.category.name, showDate ? formatRelativeDay(tx.transaction_date) : null].filter(Boolean).join(' · ');
   const swipeable = Boolean(onEdit && onDelete);
 
@@ -108,9 +110,9 @@ export const TransactionRow = memo(function TransactionRow({
         categoryName={tx.category.name}
         categoryIcon={tx.category.icon}
         categoryColor={tx.category.color}
-        merchant={tx.type === 'debit' ? tx.merchant : tx.source}
+        merchant={described.counterparty}
         merchantDomain={tx.merchant_domain}
-        notes={tx.notes}
+        notes={described.notes}
         size={42}
       />
       <View style={{ flex: 1, gap: 2 }}>
@@ -144,6 +146,9 @@ export const TransactionRow = memo(function TransactionRow({
       ref={swipeRef}
       friction={2}
       rightThreshold={ACTION_WIDTH / 2}
+      // Needs a clear sideways drag before the row moves, so scrolling the list isn't caught as a swipe.
+      dragOffsetFromRight={-24}
+      dragOffsetFromLeft={24}
       overshootRight={false}
       onSwipeableWillOpen={() => Haptics.selectionAsync().catch(() => undefined)}
       renderRightActions={(progress) => (

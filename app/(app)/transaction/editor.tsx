@@ -97,6 +97,8 @@ export default function TransactionEditorScreen() {
     amount: parseAmount(amountText),
   });
   const via = existing?.created_via ?? (params.via === 'voice' ? 'voice' : 'manual');
+  // What Jarvis heard: the new entry's words, or the saved ones when opening an older voice entry.
+  const heard = params.transcript ?? existing?.voice_transcript ?? null;
 
   useEffect(() => {
     void loadCategories().catch(() => undefined);
@@ -261,7 +263,7 @@ export default function TransactionEditorScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'center' }}>
             <Mic size={14} color={colors.accent} />
             <Text variant="caption" color="accent">
-              Logged with Jarvis{params.transcript ? ` · “${params.transcript}”` : ''}
+              Logged with Jarvis{heard ? ` · “${heard}”` : ''}
             </Text>
           </View>
         ) : null}

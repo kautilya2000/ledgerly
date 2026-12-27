@@ -1,4 +1,4 @@
-import { FAVICON_ENDPOINT, FAVICON_SIZE } from '@/constants/config';
+import { FAVICON_ENDPOINT, FAVICON_FALLBACK_ENDPOINT, FAVICON_SIZE } from '@/constants/config';
 import type { SystemCategorySlug } from '@/constants/categories';
 
 import { keywordRegex, normalizeText, titleCase } from './text';
@@ -19,7 +19,12 @@ export interface KnownMerchant {
  */
 export const KNOWN_MERCHANTS: readonly KnownMerchant[] = [
   // Groceries & wholesale
-  { name: "Sam's Club", domain: 'samsclub.com', category: 'groceries', aliases: ['sams club', 'sams'] },
+  {
+    name: "Sam's Club",
+    domain: 'samsclub.com',
+    category: 'groceries',
+    aliases: ['sams club', 'sams', "sam's gas", "sam's fuel"],
+  },
   { name: 'Costco', domain: 'costco.com', category: 'groceries' },
   { name: 'Walmart', domain: 'walmart.com', category: 'groceries', aliases: ['wal-mart', 'wal mart'] },
   { name: 'Kroger', domain: 'kroger.com', category: 'groceries' },
@@ -35,6 +40,30 @@ export const KNOWN_MERCHANTS: readonly KnownMerchant[] = [
   { name: 'DMart', domain: 'dmartindia.com', category: 'groceries', aliases: ['d mart', 'd-mart'] },
   { name: 'Blinkit', domain: 'blinkit.com', category: 'groceries' },
   { name: 'Zepto', domain: 'zeptonow.com', category: 'groceries' },
+  {
+    name: 'Hy-Vee',
+    domain: 'hy-vee.com',
+    category: 'groceries',
+    aliases: ['hyvee', 'hy vee', 'high vee', 'hi-vee', 'hi vee'],
+  },
+  { name: 'Fareway', domain: 'fareway.com', category: 'groceries' },
+  { name: 'Meijer', domain: 'meijer.com', category: 'groceries' },
+  { name: 'Albertsons', domain: 'albertsons.com', category: 'groceries' },
+  { name: 'Food Lion', domain: 'foodlion.com', category: 'groceries' },
+  { name: 'Sprouts', domain: 'sprouts.com', category: 'groceries', aliases: ['sprouts farmers market'] },
+  { name: 'Giant Eagle', domain: 'gianteagle.com', category: 'groceries' },
+  { name: 'Stop & Shop', domain: 'stopandshop.com', category: 'groceries', aliases: ['stop and shop'] },
+  { name: 'Patel Brothers', domain: 'patelbros.com', category: 'groceries', aliases: ['patel bros', 'patel brothers'] },
+  { name: 'Dollar General', domain: 'dollargeneral.com', category: 'groceries' },
+  { name: 'Dollar Tree', domain: 'dollartree.com', category: 'shopping' },
+  { name: 'Lidl', domain: 'lidl.com', category: 'groceries' },
+  { name: 'Rewe', domain: 'rewe.de', category: 'groceries' },
+  { name: 'Edeka', domain: 'edeka.de', category: 'groceries' },
+  { name: 'Kaufland', domain: 'kaufland.de', category: 'groceries' },
+  { name: 'Netto', domain: 'netto-online.de', category: 'groceries' },
+  { name: 'Penny', domain: 'penny.de', category: 'groceries' },
+  { name: 'dm', domain: 'dm.de', category: 'shopping', aliases: ['dm drogerie'] },
+  { name: 'Rossmann', domain: 'rossmann.de', category: 'shopping' },
 
   // Fuel
   { name: 'Shell', domain: 'shell.com', category: 'fuel' },
@@ -47,6 +76,19 @@ export const KNOWN_MERCHANTS: readonly KnownMerchant[] = [
   { name: 'Speedway', domain: 'speedway.com', category: 'fuel' },
   { name: 'Marathon', domain: 'marathonpetroleum.com', category: 'fuel' },
   { name: 'Wawa', domain: 'wawa.com', category: 'fuel' },
+  { name: "Casey's", domain: 'caseys.com', category: 'fuel', aliases: ['caseys'] },
+  { name: 'Kwik Trip', domain: 'kwiktrip.com', category: 'fuel', aliases: ['kwiktrip', 'kwik star', 'kwikstar'] },
+  { name: 'QuikTrip', domain: 'quiktrip.com', category: 'fuel', aliases: ['quik trip', 'qt'] },
+  { name: 'Kum & Go', domain: 'kumandgo.com', category: 'fuel', aliases: ['kum and go'] },
+  { name: "Love's", domain: 'loves.com', category: 'fuel', aliases: ['loves travel stop'] },
+  { name: 'Pilot Flying J', domain: 'pilotflyingj.com', category: 'fuel', aliases: ['flying j', 'pilot flying j'] },
+  { name: 'Phillips 66', domain: 'phillips66.com', category: 'fuel', aliases: ['phillips sixty six'] },
+  { name: 'Conoco', domain: 'conoco.com', category: 'fuel' },
+  { name: 'Sinclair', domain: 'sinclairoil.com', category: 'fuel' },
+  { name: 'Sunoco', domain: 'sunoco.com', category: 'fuel' },
+  { name: 'Citgo', domain: 'citgo.com', category: 'fuel' },
+  { name: 'Sheetz', domain: 'sheetz.com', category: 'fuel' },
+  { name: 'Aral', domain: 'aral.de', category: 'fuel' },
   { name: 'Indian Oil', domain: 'iocl.com', category: 'fuel', aliases: ['indianoil', 'iocl'] },
   { name: 'Bharat Petroleum', domain: 'bharatpetroleum.in', category: 'fuel', aliases: ['bpcl'] },
   { name: 'HP Petrol', domain: 'hindustanpetroleum.com', category: 'fuel', aliases: ['hpcl', 'hindustan petroleum'] },
@@ -77,12 +119,59 @@ export const KNOWN_MERCHANTS: readonly KnownMerchant[] = [
   { name: 'Grubhub', domain: 'grubhub.com', category: 'dining', aliases: ['grub hub'] },
   { name: 'Swiggy', domain: 'swiggy.com', category: 'dining' },
   { name: 'Zomato', domain: 'zomato.com', category: 'dining' },
+  { name: 'Panda Express', domain: 'pandaexpress.com', category: 'dining', aliases: ['panda'] },
+  { name: 'Olive Garden', domain: 'olivegarden.com', category: 'dining' },
+  { name: 'KFC', domain: 'kfc.com', category: 'dining' },
+  { name: 'Popeyes', domain: 'popeyes.com', category: 'dining' },
+  { name: "Culver's", domain: 'culvers.com', category: 'dining', aliases: ['culvers'] },
+  { name: "Raising Cane's", domain: 'raisingcanes.com', category: 'dining', aliases: ['raising canes', 'canes'] },
+  { name: 'Five Guys', domain: 'fiveguys.com', category: 'dining' },
+  { name: 'Dairy Queen', domain: 'dairyqueen.com', category: 'dining', aliases: ['dq'] },
+  { name: 'Sonic Drive-In', domain: 'sonicdrivein.com', category: 'dining', aliases: ['sonic drive in'] },
+  { name: "Arby's", domain: 'arbys.com', category: 'dining', aliases: ['arbys'] },
+  { name: 'Texas Roadhouse', domain: 'texasroadhouse.com', category: 'dining' },
+  { name: 'Buffalo Wild Wings', domain: 'buffalowildwings.com', category: 'dining', aliases: ['bdubs', 'b dubs'] },
+  { name: "Jimmy John's", domain: 'jimmyjohns.com', category: 'dining', aliases: ['jimmy johns'] },
+  { name: "Jersey Mike's", domain: 'jerseymikes.com', category: 'dining', aliases: ['jersey mikes'] },
+  { name: "Papa John's", domain: 'papajohns.com', category: 'dining', aliases: ['papa johns'] },
+  { name: 'Little Caesars', domain: 'littlecaesars.com', category: 'dining', aliases: ['little caesar'] },
+  { name: 'Dutch Bros', domain: 'dutchbros.com', category: 'dining', aliases: ['dutch brothers'] },
+  { name: 'Tim Hortons', domain: 'timhortons.com', category: 'dining', aliases: ['tims'] },
 
   // Transport
   { name: 'Uber', domain: 'uber.com', category: 'transport' },
   { name: 'Lyft', domain: 'lyft.com', category: 'transport' },
   { name: 'Ola', domain: 'olacabs.com', category: 'transport', aliases: ['ola cabs'] },
   { name: 'Rapido', domain: 'rapido.bike', category: 'transport' },
+
+  // Cars: payments, service and dealers
+  { name: 'Nissan', domain: 'nissanusa.com', category: 'transport' },
+  { name: 'Toyota', domain: 'toyota.com', category: 'transport' },
+  { name: 'Honda', domain: 'honda.com', category: 'transport' },
+  { name: 'Ford', domain: 'ford.com', category: 'transport' },
+  { name: 'Chevrolet', domain: 'chevrolet.com', category: 'transport', aliases: ['chevy'] },
+  { name: 'Hyundai', domain: 'hyundaiusa.com', category: 'transport' },
+  { name: 'Kia', domain: 'kia.com', category: 'transport' },
+  { name: 'Tesla', domain: 'tesla.com', category: 'transport' },
+  { name: 'BMW', domain: 'bmw.com', category: 'transport' },
+  {
+    name: 'Mercedes-Benz',
+    domain: 'mercedes-benz.com',
+    category: 'transport',
+    aliases: ['mercedes', 'mercedes benz', 'benz'],
+  },
+  { name: 'Audi', domain: 'audi.com', category: 'transport' },
+  { name: 'Volkswagen', domain: 'vw.com', category: 'transport', aliases: ['vw'] },
+  { name: 'Subaru', domain: 'subaru.com', category: 'transport' },
+  { name: 'Mazda', domain: 'mazdausa.com', category: 'transport' },
+  { name: 'Jeep', domain: 'jeep.com', category: 'transport' },
+  { name: 'Lexus', domain: 'lexus.com', category: 'transport' },
+  { name: 'Jiffy Lube', domain: 'jiffylube.com', category: 'transport' },
+  { name: 'Firestone', domain: 'firestonecompleteautocare.com', category: 'transport' },
+  { name: 'Discount Tire', domain: 'discounttire.com', category: 'transport' },
+  { name: 'AutoZone', domain: 'autozone.com', category: 'transport', aliases: ['auto zone'] },
+  { name: "O'Reilly Auto Parts", domain: 'oreillyauto.com', category: 'transport', aliases: ["o'reilly", 'oreilly'] },
+  { name: 'Advance Auto Parts', domain: 'advanceautoparts.com', category: 'transport' },
 
   // Shopping
   { name: 'Amazon', domain: 'amazon.com', category: 'shopping', aliases: ['amzn', 'amazon.com'] },
@@ -96,6 +185,25 @@ export const KNOWN_MERCHANTS: readonly KnownMerchant[] = [
   { name: 'Etsy', domain: 'etsy.com', category: 'shopping' },
   { name: 'Flipkart', domain: 'flipkart.com', category: 'shopping' },
   { name: 'Myntra', domain: 'myntra.com', category: 'shopping' },
+  { name: 'Menards', domain: 'menards.com', category: 'shopping' },
+  { name: 'Ace Hardware', domain: 'acehardware.com', category: 'shopping' },
+  { name: "Kohl's", domain: 'kohls.com', category: 'shopping', aliases: ['kohls'] },
+  { name: "Macy's", domain: 'macys.com', category: 'shopping', aliases: ['macys'] },
+  { name: 'TJ Maxx', domain: 'tjmaxx.com', category: 'shopping', aliases: ['tj maxx', 'tjmaxx', 't j maxx'] },
+  { name: 'Marshalls', domain: 'marshalls.com', category: 'shopping' },
+  { name: 'Old Navy', domain: 'oldnavy.com', category: 'shopping' },
+  { name: 'Nike', domain: 'nike.com', category: 'shopping' },
+  { name: 'Adidas', domain: 'adidas.com', category: 'shopping' },
+  { name: 'Sephora', domain: 'sephora.com', category: 'shopping' },
+  { name: 'Ulta', domain: 'ulta.com', category: 'shopping', aliases: ['ulta beauty'] },
+  { name: 'Bath & Body Works', domain: 'bathandbodyworks.com', category: 'shopping', aliases: ['bath and body works'] },
+  { name: 'Michaels', domain: 'michaels.com', category: 'shopping' },
+  { name: 'Hobby Lobby', domain: 'hobbylobby.com', category: 'shopping' },
+  { name: 'Petco', domain: 'petco.com', category: 'shopping' },
+  { name: 'PetSmart', domain: 'petsmart.com', category: 'shopping', aliases: ['pet smart'] },
+  { name: 'Samsung', domain: 'samsung.com', category: 'shopping' },
+  { name: 'Google Store', domain: 'store.google.com', category: 'shopping', aliases: ['google pixel'] },
+  { name: 'MediaMarkt', domain: 'mediamarkt.de', category: 'shopping', aliases: ['media markt'] },
 
   // Utilities & bills
   { name: 'Xfinity', domain: 'xfinity.com', category: 'utilities', aliases: ['comcast'] },
@@ -108,6 +216,19 @@ export const KNOWN_MERCHANTS: readonly KnownMerchant[] = [
   { name: 'Duke Energy', domain: 'duke-energy.com', category: 'utilities' },
   { name: 'Jio', domain: 'jio.com', category: 'utilities', aliases: ['reliance jio'] },
   { name: 'Airtel', domain: 'airtel.in', category: 'utilities' },
+  {
+    name: 'MidAmerican Energy',
+    domain: 'midamericanenergy.com',
+    category: 'utilities',
+    aliases: ['midamerican', 'mid american'],
+  },
+  { name: 'Mint Mobile', domain: 'mintmobile.com', category: 'utilities' },
+  { name: 'Cricket Wireless', domain: 'cricketwireless.com', category: 'utilities' },
+  { name: 'Google Fi', domain: 'fi.google.com', category: 'utilities' },
+  { name: 'Mediacom', domain: 'mediacomcable.com', category: 'utilities' },
+  { name: 'State Farm', domain: 'statefarm.com', category: 'utilities' },
+  { name: 'Geico', domain: 'geico.com', category: 'utilities' },
+  { name: 'Progressive', domain: 'progressive.com', category: 'utilities' },
 
   // Entertainment
   { name: 'Netflix', domain: 'netflix.com', category: 'entertainment' },
@@ -118,6 +239,14 @@ export const KNOWN_MERCHANTS: readonly KnownMerchant[] = [
   { name: 'AMC Theatres', domain: 'amctheatres.com', category: 'entertainment', aliases: ['amc'] },
   { name: 'Steam', domain: 'steampowered.com', category: 'entertainment' },
   { name: 'BookMyShow', domain: 'bookmyshow.com', category: 'entertainment', aliases: ['book my show'] },
+  { name: 'Prime Video', domain: 'primevideo.com', category: 'entertainment', aliases: ['amazon prime video'] },
+  { name: 'Apple TV', domain: 'tv.apple.com', category: 'entertainment', aliases: ['apple tv plus', 'apple tv+'] },
+  { name: 'Paramount+', domain: 'paramountplus.com', category: 'entertainment', aliases: ['paramount plus'] },
+  { name: 'PlayStation', domain: 'playstation.com', category: 'entertainment', aliases: ['psn', 'ps plus'] },
+  { name: 'Xbox', domain: 'xbox.com', category: 'entertainment' },
+  { name: 'Nintendo', domain: 'nintendo.com', category: 'entertainment' },
+  { name: 'Planet Fitness', domain: 'planetfitness.com', category: 'entertainment' },
+  { name: 'Ticketmaster', domain: 'ticketmaster.com', category: 'entertainment' },
 
   // Travel
   { name: 'Delta', domain: 'delta.com', category: 'travel', aliases: ['delta airlines'] },
@@ -195,6 +324,16 @@ export function resolveMerchant(input: string | null | undefined): ResolvedMerch
 /** Google's free favicon endpoint (no key, no quota for normal use). */
 export function faviconUrl(domain: string, size: number = FAVICON_SIZE): string {
   return `${FAVICON_ENDPOINT}?domain=${encodeURIComponent(domain)}&sz=${size}`;
+}
+
+/** Icons on a brand's own site, for sites neither Google nor DuckDuckGo has an icon for. */
+const SITE_ICONS: Record<string, string> = {
+  'mediacomcable.com': 'https://mediacomcable.com/.resources/mediacom-lm/themes/public/cms/assets/images/favicon.webp',
+};
+
+/** Second icon source, tried when Google has none: the site's own icon if listed, else DuckDuckGo's. */
+export function faviconFallbackUrl(domain: string): string {
+  return SITE_ICONS[domain] ?? `${FAVICON_FALLBACK_ENDPOINT}/${encodeURIComponent(domain)}.ico`;
 }
 
 /** Names offered as quick suggestions in the entry form. */

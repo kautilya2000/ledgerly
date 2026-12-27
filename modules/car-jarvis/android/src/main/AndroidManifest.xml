@@ -14,10 +14,11 @@
     <!-- Runs the "LedgerlyCarReply" JS task that parses and saves the reply. -->
     <service android:name="expo.modules.carjarvis.CarReplyTaskService" android:exported="false" />
 
-    <!-- A drive is starting: greet in Android Auto so Jarvis shows as a new message. -->
+    <!-- A drive starts or ends: greet in Android Auto, then take Jarvis off the phone afterwards. -->
     <receiver android:name="expo.modules.carjarvis.CarConnectReceiver" android:exported="true">
       <intent-filter>
         <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+        <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
         <action android:name="androidx.car.app.connection.action.CAR_CONNECTION_UPDATED" />
       </intent-filter>
     </receiver>

@@ -19,12 +19,12 @@ export const CAR_GREETING =
 
 export const isCarJarvisAvailable = native !== null;
 
-/** Post the Jarvis conversation that Android Auto shows. */
+/** Turn on the Jarvis conversation; it's posted when a drive starts (or now, if already in the car). */
 export async function startCarConversation(): Promise<void> {
   await native?.start(CAR_GREETING);
 }
 
-/** Put the conversation back if it was dismissed (call on app launch while the setting is on). */
+/** On app open: keep Jarvis in the car during a drive; otherwise remove its notification from the phone. */
 export async function ensureCarConversation(): Promise<void> {
   await native?.ensure(CAR_GREETING);
 }
