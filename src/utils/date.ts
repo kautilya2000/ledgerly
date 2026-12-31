@@ -43,6 +43,14 @@ export function shiftMonth(range: DateRange, delta: number): DateRange {
   return monthRange(addMonths(fromDateString(range.start), delta));
 }
 
+/**
+ * What a month picker should remember: null for the current month, so it moves
+ * on by itself when the calendar does, or the older month that was picked.
+ */
+export function followMonth(range: DateRange, now: Date = new Date()): DateRange | null {
+  return range.start === currentMonthRange(now).start ? null : range;
+}
+
 /** "November 2026" */
 export function formatMonthYear(value: string | Date): string {
   return format(typeof value === 'string' ? fromDateString(value) : value, 'MMMM yyyy');

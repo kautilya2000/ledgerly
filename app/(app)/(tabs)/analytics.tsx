@@ -14,7 +14,8 @@ import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { useActiveHousehold } from '@/stores/householdStore';
 import { layout, radii, spacing, useTheme } from '@/theme';
 import { formatMoney } from '@/utils/currency';
-import { currentMonthRange, formatMonthYear, fromDateString, shiftMonth } from '@/utils/date';
+import type { DateRange } from '@/types/domain';
+import { currentMonthRange, followMonth, formatMonthYear, fromDateString, shiftMonth } from '@/utils/date';
 
 function MonthSwitcher({ label, onPrev, onNext, nextDisabled }: { label: string; onPrev: () => void; onNext: () => void; nextDisabled: boolean }) {
   const { colors } = useTheme();
@@ -55,7 +56,9 @@ export default function AnalyticsScreen() {
   const bottomInset = useTabBarInset();
   const { currency, isFamily } = useLedgerScope();
   const household = useActiveHousehold();
-  const [range, setRange] = useState(currentMonthRange());
+  // null: the current month, whichever that is by now.
+  const [picked, setPicked] = useState<DateRange | null>(null);
+  const range = picked ?? currentMonthRange();
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
   const { summary, breakdown, trend, topMerchants, loading, error, reload } = useAnalytics(range);
   const isCurrentMonth = isSameMonth(fromDateString(range.start), new Date());
@@ -79,7 +82,7 @@ export default function AnalyticsScreen() {
 
   const changeMonth = (delta: number) => {
     setActiveSlug(null);
-    setRange((r) => shiftMonth(r, delta));
+    setPicked((p) => followMonth(shiftMonth(p ?? currentMonthRange(), delta)));
   };
 
   return (

@@ -4,9 +4,11 @@ import { BellRing, CalendarRange, FileText, Sparkles } from 'lucide-react-native
 import { useCallback, useState } from 'react';
 import { Alert, Linking, RefreshControl, View } from 'react-native';
 
+import { MonthHistoryCard } from '@/components/reports/MonthHistoryCard';
 import { StatementCard } from '@/components/reports/StatementCard';
 import { Button, Card, InlineMessage, ListRow, Screen, Text } from '@/components/ui';
 import { useLedgerScope } from '@/hooks/useLedgerScope';
+import { useMonthHistory } from '@/hooks/useMonthHistory';
 import { useStatementActions } from '@/hooks/useStatementActions';
 import { useStatementContext } from '@/hooks/useStatementContext';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
@@ -27,14 +29,14 @@ import { radii, spacing, useTheme } from '@/theme';
 import { currentMonthRange, formatMonthYear, today } from '@/utils/date';
 
 /**
- * Statement archive: every 1st-of-the-month PDF plus custom ranges, with
+ * Monthly history (tap a month for its entries), then the statement archive: every 1st-of-the-month PDF plus custom ranges, with
  * View · Share with Family · Save, the monthly schedule toggle, and a
  * custom-range generator.
  */
 export default function ReportsScreen() {
   const { colors } = useTheme();
   const bottomInset = useTabBarInset();
-  const { scope, isFamily } = useLedgerScope();
+  const { scope, isFamily, currency } = useLedgerScope();
   const ctx = useStatementContext();
   const household = useActiveHousehold();
   const enabled = useSessionStore((s) => s.profile?.monthly_report_enabled ?? true);
@@ -44,6 +46,7 @@ export default function ReportsScreen() {
   const error = useStatementStore((s) => s.error);
   const load = useStatementStore((s) => s.load);
   const actions = useStatementActions();
+  const history = useMonthHistory();
   const [permission, setPermission] = useState<NotificationPermission | null>(null);
   const [generatingNow, setGeneratingNow] = useState(false);
   const nextStatement = startOfMonth(addMonths(new Date(), 1));
@@ -112,7 +115,14 @@ export default function ReportsScreen() {
     <Screen
       bottomInset={bottomInset}
       refreshControl={
-        <RefreshControl refreshing={loading && reports.length > 0} onRefresh={refresh} tintColor={colors.accent} />
+        <RefreshControl
+          refreshing={loading && reports.length > 0}
+          onRefresh={() => {
+            refresh();
+            history.refresh();
+          }}
+          tintColor={colors.accent}
+        />
       }
     >
       <View style={{ gap: spacing.xl }}>
@@ -174,9 +184,19 @@ export default function ReportsScreen() {
 
         {error ? <InlineMessage tone="error" message={error} /> : null}
 
+        {/* Past months */}
+        <View style={{ gap: spacing.md }}>
+          <Text variant="h3">Monthly history</Text>
+          {history.months ? (
+            <MonthHistoryCard months={history.months} currency={currency} />
+          ) : history.error ? (
+            <InlineMessage tone="error" message={history.error} />
+          ) : null}
+        </View>
+
         {/* Archive */}
         <View style={{ gap: spacing.md }}>
-          <Text variant="h3">Archive</Text>
+          <Text variant="h3">PDF statements</Text>
           {reports.length === 0 && !loading ? (
             <View
               style={{

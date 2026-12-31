@@ -7,7 +7,7 @@ Expo (SDK 58, React Native 0.88, TypeScript) app for iOS and Android: debit expe
 
 ## Download
 
-**Android:** [**Download Ledgerly-1.0.9.apk**](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.9/Ledgerly-1.0.9.apk) (87 MB, Android 7.0+). Install notes are on the [release page](https://github.com/kautilya2000/ledgerly/releases/latest), and the steps are under [Installing the Android APK](#installing-the-android-apk) below.
+**Android:** [**Download Ledgerly-1.0.10.apk**](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.10/Ledgerly-1.0.10.apk) (87 MB, Android 7.0+). Install notes are on the [release page](https://github.com/kautilya2000/ledgerly/releases/latest), and the steps are under [Installing the Android APK](#installing-the-android-apk) below.
 
 On first launch the app asks you to connect to your family's free Supabase project: see [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md). iOS has no prebuilt download; build it from source with `npx expo run:ios`.
 
@@ -232,7 +232,7 @@ For privacy the widget shows **no balances, amounts or names**, because anyone h
 
 ## Installing the Android APK
 
-**Quickest:** download [Ledgerly-1.0.9.apk](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.9/Ledgerly-1.0.9.apk) from the [latest release](https://github.com/kautilya2000/ledgerly/releases/latest) on the phone, then go to step 3.
+**Quickest:** download [Ledgerly-1.0.10.apk](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.10/Ledgerly-1.0.10.apk) from the [latest release](https://github.com/kautilya2000/ledgerly/releases/latest) on the phone, then go to step 3.
 
 1. Or build it yourself (needs Android Studio's SDK and JDK 17–21):
    ```bash
@@ -261,13 +261,14 @@ For privacy the widget shows **no balances, amounts or names**, because anyone h
 
 **Automation:**
 - A repeating local notification fires on the **1st of every month at 9:00 AM**. iOS uses a calendar trigger (`day: 1, hour: 9, minute: 0, repeats: true`) and Android a monthly trigger.
-- Every time the app opens (on the 1st or any later day), it checks whether last month's **personal** and **family** statements exist. Any missing statement with activity is generated in the background and announced on Home: "Your November 2026 Family Financial Report is Ready".
+- Every time the app opens or comes back to the front (on the 1st or any later day), it checks whether last month's **personal** and **family** statements exist. Any missing statement with activity is generated in the background and announced on Home: "Your November 2026 Family Financial Report is Ready".
 - Tapping the notification opens **Reports**.
 - Local notifications can't run code, so the PDF is built when you open the app.
 - Turn this off with **Reports → Monthly statement on the 1st**. That also cancels the reminder.
 
 **Reports tab:**
-- Lists every statement, each with **Share with Family**, **View** and **Save**.
+- **Monthly history** lists every month with entries, with its income and spending. Tap a month to see its entries. Months stay there after they end: only the totals on Home start again on the 1st.
+- **PDF statements** lists every statement, each with **Share with Family**, **View** and **Save**.
 - **Share with Family** opens the native share sheet (WhatsApp, Mail, Messages, AirDrop, Telegram, …).
 - **View** opens Quick Look on iOS or the system PDF viewer on Android, falling back to the print preview.
 - **Save:**

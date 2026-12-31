@@ -16,7 +16,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: APP_NAME,
   slug: 'ledgerly',
   scheme: SCHEME,
-  version: '1.0.9',
+  version: '1.0.10',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   icon: './assets/images/icon.png',
@@ -41,7 +41,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: BUNDLE_ID,
-    versionCode: 10,
+    versionCode: 11,
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon.png',
       backgroundImage: './assets/images/adaptive-icon-background.png',

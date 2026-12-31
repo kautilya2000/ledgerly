@@ -39,7 +39,8 @@ import { toAppError } from '@/services/errors';
 import { clearMyExpenses, undoClearExpenses, type ClearPeriod } from '@/services/transactions';
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { format } from 'date-fns';
-import { currentMonthRange } from '@/utils/date';
+import type { DateRange } from '@/types/domain';
+import { currentMonthRange, fromDateString } from '@/utils/date';
 import { prepareTranslation } from '@/services/translate';
 import { toast } from '@/stores/toastStore';
 import { getCurrency } from '@/constants/currencies';
@@ -202,17 +203,18 @@ export default function ProfileScreen() {
 
   // --- Clear expenses ---------------------------------------------------------
   const [clearing, setClearing] = useState(false);
-  const monthName = format(new Date(), 'MMMM');
+  // `month` is fixed when the dialog opens, so what's cleared is always the month it named.
+  const monthName = (month: DateRange) => format(fromDateString(month.start), 'MMMM');
 
-  const runClear = async (period: ClearPeriod) => {
+  const runClear = async (period: ClearPeriod, month: DateRange) => {
     const userId = user?.id;
     if (!userId || clearing) return;
     setClearing(true);
     try {
-      const { count, batch } = await clearMyExpenses(userId, period, period === 'month' ? currentMonthRange() : null);
+      const { count, batch } = await clearMyExpenses(userId, period, period === 'month' ? month : null);
       useLedgerStore.getState().invalidate();
       if (count === 0) {
-        toast.show({ message: period === 'month' ? `Nothing to clear in ${monthName}.` : 'Nothing to clear.' });
+        toast.show({ message: period === 'month' ? `Nothing to clear in ${monthName(month)}.` : 'Nothing to clear.' });
         return;
       }
       toast.show({
@@ -240,14 +242,14 @@ export default function ProfileScreen() {
   const NOT_AFFECTED =
     'Your family members’ entries and statements you’ve already downloaded aren’t affected. You can undo right after.';
 
-  const confirmClear = (period: ClearPeriod) => {
+  const confirmClear = (period: ClearPeriod, month: DateRange) => {
     if (period === 'month') {
       Alert.alert(
-        `Clear ${monthName}’s expenses?`,
-        `Every expense and income entry you logged in ${monthName} will be removed, including ones shared with your family (they’ll disappear from the family view too). ${NOT_AFFECTED}`,
+        `Clear ${monthName(month)}’s expenses?`,
+        `Every expense and income entry you logged in ${monthName(month)} will be removed, including ones shared with your family (they’ll disappear from the family view too). ${NOT_AFFECTED}`,
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Clear expenses', style: 'destructive', onPress: () => void runClear('month') },
+          { text: 'Clear expenses', style: 'destructive', onPress: () => void runClear('month', month) },
         ],
       );
       return;
@@ -263,7 +265,7 @@ export default function ProfileScreen() {
           onPress: () =>
             Alert.alert('Are you sure?', 'This clears all of your expenses and income, not just this month’s.', [
               { text: 'Cancel', style: 'cancel' },
-              { text: 'Clear everything', style: 'destructive', onPress: () => void runClear('all') },
+              { text: 'Clear everything', style: 'destructive', onPress: () => void runClear('all', month) },
             ]),
         },
       ],
@@ -271,12 +273,13 @@ export default function ProfileScreen() {
   };
 
   const chooseClear = () => {
+    const month = currentMonthRange();
     Alert.alert('Clear expenses', 'Clear your expenses and income for which period?', [
       // Android lays out three buttons as neutral / negative / positive, so the
       // likely choice goes last.
       { text: 'Cancel', style: 'cancel' },
-      { text: 'All time', style: 'destructive', onPress: () => confirmClear('all') },
-      { text: `This month (${monthName})`, onPress: () => confirmClear('month') },
+      { text: 'All time', style: 'destructive', onPress: () => confirmClear('all', month) },
+      { text: `This month (${monthName(month)})`, onPress: () => confirmClear('month', month) },
     ]);
   };
 

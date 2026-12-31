@@ -9,12 +9,14 @@ import { formatMonthYear } from '@/utils/date';
 
 export interface BalanceCardProps {
   summary: PeriodSummary | null;
+  /** First day of the month `summary` covers. */
+  month: string | null;
   currency: string;
   scopeLabel: string;
 }
 
 /** Hero card: net balance, this month's salary credited vs debit spent, savings rate. */
-export function BalanceCard({ summary, currency, scopeLabel }: BalanceCardProps) {
+export function BalanceCard({ summary, month, currency, scopeLabel }: BalanceCardProps) {
   const theme = useTheme();
   const { colors } = theme;
   const credit = summary?.totalCredit ?? 0;
@@ -75,7 +77,7 @@ export function BalanceCard({ summary, currency, scopeLabel }: BalanceCardProps)
         <View style={{ gap: spacing.xs }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="caption" style={{ color: onHeroMuted }}>
-              Savings rate · {formatMonthYear(new Date())}
+              Savings rate · {formatMonthYear(month ?? new Date())}
             </Text>
             <Text variant="captionMoney" style={{ color: savingsRate >= 0 ? colors.creditMuted : colors.debitMuted }}>
               {savingsRate.toFixed(1)}%

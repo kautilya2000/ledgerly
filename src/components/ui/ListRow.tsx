@@ -21,6 +21,8 @@ export interface ListRowProps {
   destructive?: boolean;
   disabled?: boolean;
   trailing?: ReactNode;
+  /** Set false when pressing the row doesn't open another screen. */
+  showChevron?: boolean;
   isLast?: boolean;
 }
 
@@ -37,6 +39,7 @@ export function ListRow({
   destructive = false,
   disabled = false,
   trailing,
+  showChevron = true,
   isLast = false,
 }: ListRowProps) {
   const { colors } = useTheme();
@@ -95,7 +98,7 @@ export function ListRow({
           thumbColor="#FFFFFF"
           accessibilityLabel={title}
         />
-      ) : onPress && !destructive ? (
+      ) : onPress && !destructive && showChevron ? (
         <ChevronRight size={18} color={colors.textTertiary} />
       ) : null}
     </View>

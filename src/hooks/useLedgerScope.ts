@@ -7,6 +7,8 @@ import { useActiveHousehold, useEffectiveViewMode } from '@/stores/householdStor
 import { scopeKey, useLedgerStore } from '@/stores/ledgerStore';
 import { useSessionStore } from '@/stores/sessionStore';
 
+import { useOnForeground } from './useOnForeground';
+
 export interface ResolvedScope {
   scope: LedgerScope | null;
   key: string;
@@ -37,11 +39,13 @@ export function useLedgerScope(): ResolvedScope {
 
 /**
  * Load the ledger for the current scope and keep it live: Supabase Realtime
- * pushes inserts/updates from other devices and family members.
+ * pushes inserts/updates from other devices and family members. Totals move on
+ * to the new month when the app is reopened after the 1st.
  * Mount once (in the tabs layout).
  */
 export function useLedgerSync() {
   const { scope, key } = useLedgerScope();
+  useOnForeground(() => useLedgerStore.getState().refreshIfNewMonth());
 
   useEffect(() => {
     if (!scope) return;

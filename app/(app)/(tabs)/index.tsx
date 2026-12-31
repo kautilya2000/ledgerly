@@ -72,6 +72,7 @@ export default function HomeScreen() {
   const { currency, isFamily } = useLedgerScope();
   const recent = useLedgerStore((s) => s.recent);
   const summary = useLedgerStore((s) => s.summary);
+  const month = useLedgerStore((s) => s.month);
   const loading = useLedgerStore((s) => s.loading);
   const error = useLedgerStore((s) => s.error);
   const refresh = useLedgerStore((s) => s.refresh);
@@ -112,7 +113,7 @@ export default function HomeScreen() {
         <StatementReadyBanner />
 
         <View ref={balanceTarget.ref} onLayout={balanceTarget.onLayout} collapsable={false}>
-          <BalanceCard summary={summary} currency={currency} scopeLabel={isFamily && household ? household.name : 'Personal'} />
+          <BalanceCard summary={summary} month={month} currency={currency} scopeLabel={isFamily && household ? household.name : 'Personal'} />
         </View>
 
         <View ref={actionsTarget.ref} onLayout={actionsTarget.onLayout} collapsable={false} style={{ flexDirection: 'row', gap: spacing.md }}>

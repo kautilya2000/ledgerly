@@ -29,12 +29,19 @@ interface LedgerState {
   scope: LedgerScope | null;
   recent: Transaction[];
   summary: PeriodSummary | null;
+  /** First day of the month `summary` covers. */
+  month: string | null;
   loading: boolean;
   error: string | null;
 
   load: (scope: LedgerScope) => Promise<void>;
   refresh: () => Promise<void>;
   invalidate: () => void;
+  /**
+   * Reload if the totals are for a month that has ended. Called whenever the
+   * app comes to the front: it can stay in memory for days.
+   */
+  refreshIfNewMonth: () => void;
   /**
    * Create or update an entry. `currency` is the entry's own currency (the
    * author's country currency; unchanged on edit). When shared with a household
@@ -56,6 +63,7 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
   scope: null,
   recent: [],
   summary: null,
+  month: null,
   loading: false,
   error: null,
 
@@ -63,14 +71,15 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
     const changed = scopeKey(scope) !== scopeKey(get().scope);
     const seq = ++loadSeq;
     // Clear stale rows when switching Personal ↔ Family so totals never mix.
-    set({ scope, loading: true, error: null, ...(changed ? { recent: [], summary: null } : null) });
+    set({ scope, loading: true, error: null, ...(changed ? { recent: [], summary: null, month: null } : null) });
     try {
+      const range = currentMonthRange();
       const householdId = scope.kind === 'household' ? scope.householdId : null;
       const [recent, summary] = await Promise.all([
         listTransactions(scope, { limit: RECENT_TRANSACTIONS_LIMIT }),
-        fetchPeriodSummary(currentMonthRange(), householdId),
+        fetchPeriodSummary(range, householdId),
       ]);
-      if (seq === loadSeq) set({ recent, summary });
+      if (seq === loadSeq) set({ recent, summary, month: range.start });
     } catch (error) {
       if (seq === loadSeq) set({ error: error instanceof Error ? error.message : 'Could not load transactions' });
     } finally {
@@ -86,6 +95,11 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
   invalidate: () => {
     set((s) => ({ version: s.version + 1 }));
     void get().refresh();
+  },
+
+  refreshIfNewMonth: () => {
+    const { scope, month } = get();
+    if (scope && month !== currentMonthRange().start) get().invalidate();
   },
 
   save: async (draft, { household, currency, editingId }) => {
@@ -146,5 +160,5 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
     get().invalidate();
   },
 
-  reset: () => set({ scope: null, recent: [], summary: null, error: null, loading: false }),
+  reset: () => set({ scope: null, recent: [], summary: null, month: null, error: null, loading: false }),
 }));
