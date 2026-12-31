@@ -33,20 +33,20 @@ const SUPABASE_STUBS = `
   alter table storage.objects enable row level security;
   create function storage.foldername(name text) returns text[] language sql immutable as $$ select string_to_array(name, '/') $$;
   create publication supabase_realtime;
-`;
-
-// Supabase grants these to API roles by default; RLS then does the filtering.
-const SUPABASE_GRANTS = `
-  grant usage on schema public, auth to authenticated, anon;
-  grant select, insert, update, delete on all tables in schema public to authenticated;
-  grant execute on function auth.uid() to authenticated, anon;
+  -- Supabase gives its API roles everything created in public (tables and
+  -- functions) by default; RLS and the schema's own revokes do the limiting.
+  -- Set before the schema runs, as in a real project, so those revokes count.
+  grant usage on schema public, auth to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  alter default privileges in schema public grant all on functions to anon, authenticated;
 `;
 
 let db;
 
 /** Run SQL as a signed-in app user (RLS enforced), like PostgREST does. */
-async function as(userId, sql, params = []) {
-  await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${userId}', false);`);
+async function as(userId, sql, params = [], role = 'authenticated') {
+  await db.exec(`set role ${role}; select set_config('request.jwt.claim.sub', '${userId}', false);`);
   try {
     return await db.query(sql, params);
   } finally {
@@ -65,7 +65,6 @@ before(async () => {
   db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(SUPABASE_STUBS);
   await db.exec(SCHEMA);
-  await db.exec(SUPABASE_GRANTS);
   // The schema is meant to be re-run on upgrade: it must be idempotent.
   await db.exec(SCHEMA);
 
@@ -311,5 +310,140 @@ describe('Supabase schema (PGlite)', () => {
     assert.equal((await live(MAX)).rows[0].n, maxBefore); // brother's entries untouched
     await as(ALEX, `update transactions set deleted_at = null where user_id = $1 and deleted_at = $2`, [ALEX, ts]);
     assert.equal((await live(ALEX)).rows[0].n, alexBefore);
+  });
+
+  // --- Attacks: someone with an account in the same project, but not in the family ---
+
+  /** A fresh family (Alex owner, Max member) with one shared entry, for the tests below. */
+  async function newFamily() {
+    const h = (await as(ALEX, `select * from create_household('Attack test', 'USD')`)).rows[0];
+    await as(MAX, `select join_household($1)`, [h.invite_code]);
+    await as(
+      ALEX,
+      `insert into transactions (user_id, type, amount, currency, category_id, merchant, household_id) values ($1, 'debit', 99, 'USD', $2, 'Clinic', $3)`,
+      [ALEX, await categoryId('medication'), h.id],
+    );
+    return h;
+  }
+  const membersOf = async (id) => (await db.query(`select user_id, role from household_members where household_id = $1 order by role`, [id])).rows;
+  const codeOf = async (id) => (await db.query(`select invite_code from households where id = $1`, [id])).rows[0].invite_code;
+
+  test('outsiders who know the household id cannot rotate its invite code or remove members', async () => {
+    const h = await newFamily();
+    await assert.rejects(as(EVE, `select regenerate_invite_code($1)`, [h.id]), /Only owners and admins/);
+    await assert.rejects(as(EVE, `select remove_household_member($1, $2)`, [h.id, MAX]), /Only owners and admins/);
+    await assert.rejects(as(EVE, `select set_household_member_role($1, $2, 'owner')`, [h.id, EVE]), /Only owners/);
+    assert.equal(await codeOf(h.id), h.invite_code);
+    assert.equal((await membersOf(h.id)).length, 2);
+    assert.equal((await as(EVE, `select * from transactions where household_id = $1`, [h.id])).rows.length, 0);
+  });
+
+  test('a removed member cannot come back with the old invite code or see new entries', async () => {
+    const h = await newFamily();
+    const seen = (await as(MAX, `select invite_code from households where id = $1`, [h.id])).rows[0].invite_code;
+    await as(ALEX, `select remove_household_member($1, $2)`, [h.id, MAX]);
+    await assert.rejects(as(MAX, `select join_household($1)`, [seen]), /Invite code not found/);
+    await assert.rejects(as(MAX, `select regenerate_invite_code($1)`, [h.id]), /Only owners and admins/);
+    assert.equal((await as(MAX, `select * from transactions where household_id = $1 and user_id <> $2`, [h.id, MAX])).rows.length, 0);
+    // The owner still gets a working code to invite people with.
+    await as(MAX, `select join_household($1)`, [await codeOf(h.id)]);
+    assert.equal((await membersOf(h.id)).length, 2);
+  });
+
+  test('a household always keeps an owner', async () => {
+    const h = await newFamily();
+    await assert.rejects(as(ALEX, `select set_household_member_role($1, $2, 'member')`, [h.id, ALEX]), /needs an owner/);
+    await as(ALEX, `select set_household_member_role($1, $2, 'owner')`, [h.id, MAX]);
+    await as(ALEX, `select set_household_member_role($1, $2, 'member')`, [h.id, ALEX]);
+    assert.deepEqual((await membersOf(h.id)).map((m) => [m.user_id, m.role]), [[MAX, 'owner'], [ALEX, 'member']]);
+  });
+
+  test('admins cannot remove an owner or touch their settings', async () => {
+    const h = await newFamily();
+    await as(ALEX, `select set_household_member_role($1, $2, 'admin')`, [h.id, MAX]);
+    await as(MAX, `select remove_household_member($1, $2)`, [h.id, ALEX]).catch(() => undefined);
+    assert.equal((await membersOf(h.id)).length, 2);
+    assert.equal((await db.query(`select active_household_id from profiles where id = $1`, [ALEX])).rows[0].active_household_id, h.id);
+    // Admins can rename, but not pick the invite code, take over as creator or change the currency under everyone's totals.
+    await as(MAX, `update households set name = 'Renamed' where id = $1`, [h.id]);
+    for (const change of [`invite_code = 'AAAAAAAA'`, `created_by = '${MAX}'`, `currency = 'JPY'`]) {
+      await assert.rejects(as(MAX, `update households set ${change} where id = $1`, [h.id]), /permission denied/);
+    }
+  });
+
+  test('statements cannot be planted in another family, or point outside the statements folder', async () => {
+    const h = await newFamily();
+    const insert = `insert into monthly_reports (user_id, scope, household_id, period_start, period_end, is_auto_generated, file_name)
+                    values ($1, $2, $3, '2026-10-01', '2026-10-31', false, $4) returning id`;
+    const own = (await as(EVE, insert, [EVE, 'personal', null, 'mine.pdf'])).rows[0].id;
+    await assert.rejects(
+      as(EVE, `update monthly_reports set scope = 'household', household_id = $2 where id = $1`, [own, h.id]),
+      /row-level security/,
+    );
+    for (const name of ['../../shared_prefs/SecureStore.xml', 'a/b.pdf', '..', '', '.hidden']) {
+      await assert.rejects(as(MAX, insert, [MAX, 'household', h.id, name]), /monthly_reports_file_name_chk/, name);
+    }
+    await as(MAX, insert, [MAX, 'household', h.id, 'Ledgerly_Statement_2026-10-01_to_2026-10-31_The-Morgan-Family.pdf']);
+    // Correcting totals (what the app does) still works on your own statement.
+    const fixed = await as(EVE, `update monthly_reports set total_debit = 5 where id = $1 returning id`, [own]);
+    assert.equal(fixed.rows.length, 1);
+  });
+
+  test('profiles: every field the app edits works; email and ids are not editable', async () => {
+    const saved = await as(
+      EVE,
+      `update profiles set full_name = 'Eve', avatar_url = 'data:image/jpeg;base64,AAAA', country = 'US', currency = 'USD',
+         active_household_id = null, monthly_report_enabled = false where id = $1 returning full_name`,
+      [EVE],
+    );
+    assert.equal(saved.rows[0].full_name, 'Eve');
+    await assert.rejects(as(EVE, `update profiles set email = 'alex@example.com' where id = $1`, [EVE]), /permission denied/);
+    await assert.rejects(as(EVE, `update profiles set created_at = now() where id = $1`, [EVE]), /permission denied/);
+    await assert.rejects(as(EVE, `update profiles set full_name = repeat('x', 5000) where id = $1`, [EVE]), /profiles_size_chk/);
+  });
+
+  test('sign-up still works with an over-long name', async () => {
+    const id = '00000000-0000-4000-8000-0000000010e6';
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'long@example.com', jsonb_build_object('full_name', repeat('n', 900), 'picture', 'https://lh3.googleusercontent.com/a/x=s96-c'))`, [id]);
+    const p = (await db.query(`select char_length(full_name)::int n, avatar_url from profiles where id = $1`, [id])).rows[0];
+    assert.equal(p.n, 200);
+    assert.match(p.avatar_url, /googleusercontent/);
+    await db.query(`delete from auth.users where id = $1`, [id]);
+  });
+
+  test("errors never reveal someone else's private category", async () => {
+    const own = (await as(ALEX, `insert into categories (slug, name, type, user_id) values ('ivf', 'IVF treatment', 'debit', $1) returning id`, [ALEX])).rows[0].id;
+    for (const type of ['debit', 'credit']) {
+      const error = await as(EVE, `insert into transactions (user_id, type, amount, category_id) values ($1, $2, 5, $3)`, [EVE, type, own]).catch((e) => e);
+      assert.match(error.message, /not available/);
+      assert.doesNotMatch(error.message, /IVF/);
+    }
+  });
+
+  test('one entry still shared with a family you left can be deleted by unlinking it (softDeleteTransaction)', async () => {
+    const h = await newFamily();
+    const id = (
+      await as(MAX, `insert into transactions (user_id, type, amount, category_id, household_id) values ($1, 'debit', 7, $2, $3) returning id`, [MAX, await categoryId('fuel'), h.id])
+    ).rows[0].id;
+    await as(MAX, `select leave_household($1)`, [h.id]);
+    const plain = await as(MAX, `update transactions set deleted_at = now() where id = $1`, [id]).catch((e) => e);
+    assert.equal(plain.code, '42501', 'the code the app retries on');
+    await as(MAX, `update transactions set deleted_at = now(), household_id = null where id = $1`, [id]);
+    assert.ok((await db.query(`select deleted_at from transactions where id = $1`, [id])).rows[0].deleted_at);
+  });
+
+  test('not signed in: no rows and no functions', async () => {
+    for (const table of ['profiles', 'households', 'household_members', 'categories', 'transactions', 'monthly_reports']) {
+      assert.equal((await as('', `select * from ${table}`, [], 'anon')).rows.length, 0, table);
+    }
+    const h = await newFamily();
+    for (const call of [`join_household('${h.invite_code}')`, `regenerate_invite_code('${h.id}')`, `is_household_member('${h.id}')`, `shares_household_with('${ALEX}')`, `get_monthly_trend(6)`]) {
+      await assert.rejects(as('', `select ${call}`, [], 'anon'), /permission denied/, call);
+    }
+  });
+
+  test('chart ranges are capped, so a huge request cannot tie up the database', async () => {
+    assert.equal((await as(ALEX, `select * from get_monthly_trend(6)`)).rows.length, 6);
+    assert.equal((await as(ALEX, `select * from get_monthly_trend(2000000000)`)).rows.length, 120);
   });
 });

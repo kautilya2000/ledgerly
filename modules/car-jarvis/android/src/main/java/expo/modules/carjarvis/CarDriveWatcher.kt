@@ -136,7 +136,11 @@ class CarConnectReceiver : BroadcastReceiver() {
     when (intent.action) {
       BluetoothDevice.ACTION_ACL_CONNECTED,
       CarDriveWatcher.ACTION_CAR_CONNECTION_UPDATED -> CarDriveWatcher.check(context, 0)
-      CarDriveWatcher.ACTION_CHECK -> CarDriveWatcher.check(context, intent.getIntExtra(CarDriveWatcher.EXTRA_ATTEMPT, 0))
+      CarDriveWatcher.ACTION_CHECK -> CarDriveWatcher.check(
+        context,
+        // Other apps can send this too: a negative count would keep the checks going for years.
+        intent.getIntExtra(CarDriveWatcher.EXTRA_ATTEMPT, 0).coerceAtLeast(0),
+      )
       BluetoothDevice.ACTION_ACL_DISCONNECTED -> CarDriveWatcher.scheduleEndCheck(context)
       CarDriveWatcher.ACTION_CHECK_END -> CarDriveWatcher.checkEnd(context)
     }

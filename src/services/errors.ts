@@ -31,6 +31,11 @@ const AUTH_MESSAGES: Record<string, string> = {
   flow_state_expired: 'This link has expired. Request a new one.',
 };
 
+/** For links in emails: our own wording for the code in the link, never the link's text. */
+export function authLinkError(code: string): AppError {
+  return new AppError(code, AUTH_MESSAGES[code] ?? 'This link didn’t work. Request a new email and try again.');
+}
+
 /** Postgres error codes raised by our RPCs (see supabase/schema.sql). */
 const DB_MESSAGES: Record<string, string> = {
   P0002: 'Invite code not found. Check the code and try again.',

@@ -42,6 +42,8 @@ Both are safe to put inside the app. The anon key only works within the database
 Check that it worked: open **Table Editor**. You should see `profiles`, `households`, `household_members`, `categories` (16 rows), `transactions` and `monthly_reports`.
 
 > Run `schema.sql` again whenever the app is updated. It's written to be safe to re-run, and it only adds what's missing.
+>
+> **Set up before December 30, 2026?** Run [`supabase/patches/2026-12-30-security.sql`](../supabase/patches/2026-12-30-security.sql) the same way. It closes a hole that could let someone outside your household change its invite code and join. Updating the app doesn't do this for you. Your entries aren't touched, and the results should all say **OK**. Running the current `schema.sql` makes the same changes.
 
 ## 4. Configure sign-in
 
@@ -94,7 +96,7 @@ Then either:
 
 ## 6. After you both install the app
 
-> **If the APK didn't have the values built in,** the first screen asks for the Project URL and anon key. Enter them on one phone, then send the other phone a one-tap link from **Profile → Share app setup link**. Household invites also include it.
+> **If the APK didn't have the values built in,** the first screen asks for the Project URL and anon key. Enter them on one phone, then send the other phone a link from **Profile → Share app setup link** that fills them in (check it's from you, then tap **Connect**). Household invites also include it.
 
 1. Each of you **signs up** with your own email.
 2. On first launch, pick your **country**: United States (USD) for you, Germany (EUR) for your brother. Your personal views, statements and new entries use that currency.

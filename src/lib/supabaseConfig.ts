@@ -51,7 +51,8 @@ export function normalizeSupabaseUrl(input: string): string | null {
   try {
     const u = new URL(withScheme);
     if (!u.hostname.includes('.')) return null;
-    return `${u.protocol}//${u.host}`;
+    // Always encrypted: passwords and entries travel over this connection.
+    return `https://${u.host}`;
   } catch {
     return null;
   }

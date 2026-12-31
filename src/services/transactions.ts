@@ -94,8 +94,16 @@ export async function updateTransaction(id: string, patch: TablesUpdate<'transac
 
 /** Soft delete so a swipe-delete can be undone. */
 export async function softDeleteTransaction(id: string): Promise<void> {
-  const { error } = await supabase.from('transactions').update({ deleted_at: new Date().toISOString() }).eq('id', id);
-  if (error) throw toAppError(error);
+  const deleted_at = new Date().toISOString();
+  const { error } = await supabase.from('transactions').update({ deleted_at }).eq('id', id);
+  if (!error) return;
+  // Still shared with a household the user has left: the update policy only
+  // allows it once it's unlinked from there (as in clearMyExpenses).
+  if (error.code === '42501') {
+    const unlinked = await supabase.from('transactions').update({ deleted_at, household_id: null }).eq('id', id);
+    if (!unlinked.error) return;
+  }
+  throw toAppError(error);
 }
 
 export async function restoreTransaction(id: string): Promise<void> {

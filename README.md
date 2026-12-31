@@ -7,7 +7,7 @@ Expo (SDK 58, React Native 0.88, TypeScript) app for iOS and Android: debit expe
 
 ## Download
 
-**Android:** [**Download Ledgerly-1.0.8.apk**](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.8/Ledgerly-1.0.8.apk) (87 MB, Android 7.0+). Install notes are on the [release page](https://github.com/kautilya2000/ledgerly/releases/latest), and the steps are under [Installing the Android APK](#installing-the-android-apk) below.
+**Android:** [**Download Ledgerly-1.0.9.apk**](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.9/Ledgerly-1.0.9.apk) (87 MB, Android 7.0+). Install notes are on the [release page](https://github.com/kautilya2000/ledgerly/releases/latest), and the steps are under [Installing the Android APK](#installing-the-android-apk) below.
 
 On first launch the app asks you to connect to your family's free Supabase project: see [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md). iOS has no prebuilt download; build it from source with `npx expo run:ios`.
 
@@ -74,6 +74,7 @@ src/
   hooks/                     useAuthBootstrap, useLedgerScope/useLedgerSync (realtime), useAnalytics, …
   lib/ constants/ types/ utils/
 supabase/schema.sql          Tables, enums, RLS policies, RPCs, realtime, storage bucket
+supabase/patches/            Fixes for databases that are already set up
 supabase/functions/parse-intent   Edge Function: free LLM (Gemini / Groq) → transaction JSON
 app-intents/                 Swift App Intents for Siri & Shortcuts (compiled into the iOS app)
 plugins/                     Config plugins: Android shortcuts + Assistant App Actions; CocoaPods fix for inline modules
@@ -231,7 +232,7 @@ For privacy the widget shows **no balances, amounts or names**, because anyone h
 
 ## Installing the Android APK
 
-**Quickest:** download [Ledgerly-1.0.8.apk](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.8/Ledgerly-1.0.8.apk) from the [latest release](https://github.com/kautilya2000/ledgerly/releases/latest) on the phone, then go to step 3.
+**Quickest:** download [Ledgerly-1.0.9.apk](https://github.com/kautilya2000/ledgerly/releases/download/v1.0.9/Ledgerly-1.0.9.apk) from the [latest release](https://github.com/kautilya2000/ledgerly/releases/latest) on the phone, then go to step 3.
 
 1. Or build it yourself (needs Android Studio's SDK and JDK 17–21):
    ```bash
@@ -247,7 +248,7 @@ For privacy the widget shows **no balances, amounts or names**, because anyone h
    - **If the APK was built with `.env` values,** it connects automatically.
    - **If not,** it asks for the Project URL and anon key, or a **setup link**. Anyone already connected can send that link from **Profile → Share app setup link**, and household invites include it too.
 
-> **About the signing key:** this release build is signed with the React Native template's debug key. That's fine for installing on your own family's phones, but it isn't suitable for the Play Store. Keep building from this project so updates install over the old version.
+> **About the signing key:** this release build is signed with the React Native template's debug key, which is public. Android therefore can't tell a real Ledgerly update from one somebody else built, so only install APKs from this repository's [releases page](https://github.com/kautilya2000/ledgerly/releases), never from a link or message. It also isn't suitable for the Play Store.
 
 ## Monthly statements (PDF)
 

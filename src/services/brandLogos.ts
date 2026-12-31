@@ -43,6 +43,8 @@ const queued = new Set<string>();
 /** Names whose search failed (offline): not retried until the app restarts, however often rows remount. */
 const failedThisSession = new Set<string>();
 let running = 0;
+/** Raised on sign-out, so a search still under way doesn't write its name back. */
+let generation = 0;
 
 function loadSaved(): Promise<Record<string, Saved>> {
   if (saved) return Promise.resolve(saved);
@@ -54,6 +56,19 @@ function loadSaved(): Promise<Record<string, Saved>> {
       return value;
     });
   return loading;
+}
+
+/** On sign-out: the names looked up come from this account's expenses. */
+export async function forgetBrandLookups(): Promise<void> {
+  generation += 1;
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = null;
+  saved = {};
+  queue.length = 0;
+  queued.clear();
+  failedThisSession.clear();
+  useBrandDomainStore.setState({ domains: {} });
+  await AsyncStorage.removeItem(STORAGE_KEY);
 }
 
 function remember(key: string, domain: string | null) {
@@ -98,6 +113,7 @@ async function findBrandDomain(name: string): Promise<string | null> {
 async function pump() {
   while (running < MAX_PARALLEL && queue.length) {
     const job = queue.shift()!;
+    const startedIn = generation;
     running += 1;
     void (async () => {
       try {
@@ -106,14 +122,15 @@ async function pump() {
         if (known && (known.d || Date.now() - known.t < MISS_TTL_MS)) {
           useBrandDomainStore.setState((s) => ({ domains: { ...s.domains, [job.key]: known.d } }));
         } else {
-          remember(job.key, await findBrandDomain(job.name));
+          const domain = await findBrandDomain(job.name);
+          if (startedIn === generation) remember(job.key, domain);
         }
       } catch {
         // Offline or the directory is down: try again next time the app starts.
-        failedThisSession.add(job.key);
+        if (startedIn === generation) failedThisSession.add(job.key);
       } finally {
         running -= 1;
-        queued.delete(job.key);
+        if (startedIn === generation) queued.delete(job.key);
         void pump();
       }
     })();

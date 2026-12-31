@@ -138,6 +138,11 @@ export function removeEntry(id: string): Promise<unknown> {
 
 const LAST_CAR_ENTRY_KEY = 'ledgerly.car.last-entry';
 
+/** On sign-out: "undo that" must not refer to the previous account's entry. */
+export async function forgetLastCarEntry(): Promise<void> {
+  await AsyncStorage.removeItem(LAST_CAR_ENTRY_KEY);
+}
+
 /**
  * Handle one spoken reply from the Android Auto conversation and return what
  * Jarvis should say back. Never throws: errors become a spoken reply.

@@ -8,7 +8,10 @@ import { useLedgerStore } from '@/stores/ledgerStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useStatementStore } from '@/stores/statementStore';
 import { stopCarConversation } from '@/services/carJarvis';
+import { forgetBrandLookups } from '@/services/brandLogos';
 import { cancelMonthlyStatementReminder } from '@/services/notifications';
+import { forgetLastCarEntry } from '@/services/quickLog';
+import { clearLocalStatements } from '@/services/statements';
 
 /**
  * Mount once at the root. Restores the stored session, follows auth events,
@@ -42,6 +45,13 @@ export function useAuthBootstrap() {
         // The next person to sign in on this device shouldn't get this account's reminders.
         void cancelMonthlyStatementReminder();
         void stopCarConversation().catch(() => undefined);
+        void forgetLastCarEntry().catch(() => undefined);
+        void forgetBrandLookups().catch(() => undefined);
+        try {
+          clearLocalStatements();
+        } catch {
+          // Nothing saved, or storage unavailable.
+        }
         useDeviceSettingsStore.getState().resetForSignOut();
       }
       setSession(session);

@@ -31,6 +31,7 @@ export function SupabaseSetupScreen({ onConfigured }: { onConfigured: (config: S
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fromLink, setFromLink] = useState(false);
   const linkUrl = Linking.useLinkingURL();
 
   const connect = async (rawUrl: string, rawKey: string) => {
@@ -51,19 +52,21 @@ export function SupabaseSetupScreen({ onConfigured }: { onConfigured: (config: S
     }
   };
 
-  // Opened from a setup link a family member shared → connect straight away.
+  // Opened from a setup link: fill it in, but let the person check the address
+  // and connect. Any website can open such a link, and the password typed next
+  // goes to whatever project this connects to.
   useEffect(() => {
     if (!linkUrl || !/:\/\/setup\b/.test(linkUrl)) return;
     const parsed = parseSetupLink(linkUrl);
     if (parsed) {
       setUrl(parsed.url);
       setKey(parsed.anonKey);
-      void connect(parsed.url, parsed.anonKey);
+      setError(null);
+      setFromLink(true);
     } else {
       // A setup link arrived but its URL or key is missing, malformed, or a secret key.
       setError('This setup link isn’t valid. Ask for a new link, or enter the Project URL and anon key below.');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkUrl]);
 
   const pasteLink = async () => {
@@ -109,6 +112,12 @@ export function SupabaseSetupScreen({ onConfigured }: { onConfigured: (config: S
             Or enter it yourself (Supabase → Project Settings → API)
           </Text>
           {error ? <InlineMessage tone="error" message={error} /> : null}
+          {fromLink && !error ? (
+            <InlineMessage
+              tone="info"
+              message="Filled in from the link you opened. If a family member sent it, tap Connect. If you don’t know where it came from, don’t continue."
+            />
+          ) : null}
           <TextField
             label="Project URL"
             value={url}

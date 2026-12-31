@@ -6,8 +6,9 @@
 //   supabase secrets set LLM_PROVIDER=groq   GROQ_API_KEY=...
 //
 // Optional: GEMINI_MODEL (default gemini-2.5-flash-lite), GROQ_MODEL (default openai/gpt-oss-20b).
-// JWT verification is on (Supabase default), so only signed-in app users can call it,
-// and the provider key never ships inside the app.
+// JWT verification is on (Supabase default) and isSignedIn() below requires a user's
+// token, so only signed-in app users can call it. The provider key never ships inside
+// the app. Don't deploy with --no-verify-jwt: isSignedIn() relies on that check.
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -18,6 +19,7 @@ const CORS = {
 const PAYMENT_METHODS = ['debit_card', 'credit_card', 'cash', 'upi', 'bank_transfer', 'other'];
 const TIMEOUT_MS = 8000;
 const MAX_TEXT = 500;
+const MAX_CATEGORY = 40;
 
 interface RequestBody {
   text: string;
@@ -39,6 +41,22 @@ interface Intent {
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+}
+
+/**
+ * Supabase has already verified the token's signature, but the project's public
+ * (legacy) anon key is a valid token too. Without this, anyone holding that key
+ * could use up the LLM quota.
+ */
+function isSignedIn(req: Request): boolean {
+  const payload = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '').split('.')[1];
+  if (!payload) return false;
+  try {
+    const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { role?: string; sub?: string };
+    return claims.role === 'authenticated' && Boolean(claims.sub);
+  } catch {
+    return false;
+  }
 }
 
 function systemPrompt(body: RequestBody, categories: string[]): string {
@@ -167,6 +185,8 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json(405, { error: 'Method not allowed' });
 
+  if (!isSignedIn(req)) return json(401, { error: 'Sign in first' });
+
   let body: RequestBody;
   try {
     body = await req.json();
@@ -176,9 +196,12 @@ Deno.serve(async (req) => {
   if (typeof body?.text !== 'string' || !body.text.trim()) return json(400, { error: 'text is required' });
   if (typeof body.today !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.today)) return json(400, { error: 'today must be YYYY-MM-DD' });
   body.text = body.text.trim().slice(0, MAX_TEXT);
+  if (body.currency !== undefined && !/^[A-Z]{3}$/.test(String(body.currency))) return json(400, { error: 'currency must be a 3-letter code' });
 
-  const debit = body.categories?.debit?.filter((c) => typeof c === 'string').slice(0, 40) ?? [];
-  const credit = body.categories?.credit?.filter((c) => typeof c === 'string').slice(0, 20) ?? [];
+  const names = (list: unknown, max: number): string[] =>
+    Array.isArray(list) ? list.filter((c): c is string => typeof c === 'string' && c.length > 0 && c.length <= MAX_CATEGORY).slice(0, max) : [];
+  const debit = names(body.categories?.debit, 40);
+  const credit = names(body.categories?.credit, 20);
   const categories = [...new Set([...debit, ...credit])];
   if (categories.length === 0) return json(400, { error: 'categories are required' });
 

@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { View } from 'react-native';
 
+import { safeAvatarUri } from '@/domain/safeValues';
 import { categoryHues, useTheme } from '@/theme';
 
 import { Text } from './Text';
@@ -27,7 +28,8 @@ function hueFor(name: string) {
   return palette[Math.abs(hash) % palette.length]!;
 }
 
-export function Avatar({ name, uri, size = 40 }: AvatarProps) {
+export function Avatar({ name, uri: storedUri, size = 40 }: AvatarProps) {
+  const uri = safeAvatarUri(storedUri);
   const { colors } = useTheme();
   const hue = colors.category[hueFor(name)];
 

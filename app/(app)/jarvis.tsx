@@ -16,6 +16,7 @@ import { VOICE_AUTO_SAVE_CONFIDENCE } from '@/constants/config';
 import { DEFAULT_CURRENCY } from '@/constants/currencies';
 import { getJarvisLanguage, JARVIS_LANGUAGES } from '@/constants/jarvisLanguages';
 import { categorySlugFromLabel } from '@/domain/categoryEngine';
+import { clearHandedOver, handedOverPhrase } from '@/domain/spokenCommand';
 import { draftFromIntent } from '@/domain/voiceDraft';
 import { confirmReply, loggedReply, NO_AMOUNT_REPLY, NOT_HEARD_REPLY } from '@/domain/voiceReplies';
 import { useLedgerScope } from '@/hooks/useLedgerScope';
@@ -46,12 +47,16 @@ const AUTO_CLOSE_MS = 4500;
  * "Hey Jarvis" voice sheet. Listens, transcribes live, parses the command
  * (free LLM → offline fallback), saves it when confident, and confirms out loud.
  * Params: `utterance` skips listening (Siri, wake word, deep links);
- * `invocationId` makes a replayed Siri request idempotent.
+ * `invocationId` makes a replayed Siri request idempotent. Neither is trusted
+ * without a valid `handoverId`, as in a link: see domain/spokenCommand.ts.
  */
 export default function JarvisScreen() {
   const { colors, isDark, blurTint } = useTheme();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ utterance?: string; invocationId?: string }>();
+  const params = useLocalSearchParams<{ utterance?: string; handoverId?: string; invocationId?: string }>();
+  /** The phrase was spoken to this app, not put in a link by a website or another app. */
+  const [ownCommand] = useState(() => handedOverPhrase(params.handoverId));
+  const invocationId = ownCommand ? params.invocationId : undefined;
   const { isFamily } = useLedgerScope();
   // Voice entries use the speaker's own currency (from their country).
   const currency = useSessionStore((s) => s.profile?.currency ?? DEFAULT_CURRENCY);
@@ -73,7 +78,7 @@ export default function JarvisScreen() {
   const setLanguageCode = useDeviceSettingsStore((s) => s.setJarvisLanguage);
   const language = getJarvisLanguage(languageCode);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const clientRef = useRef(params.invocationId ?? Crypto.randomUUID());
+  const clientRef = useRef(invocationId ?? Crypto.randomUUID());
   const share = isFamily && Boolean(household);
 
   const close = useCallback(() => {
@@ -111,7 +116,7 @@ export default function JarvisScreen() {
   );
 
   const handleTranscript = useCallback(
-    async (text: string) => {
+    async (text: string, mayAutoSave = true) => {
       setHeard(text);
       setMessage(null);
       setPhase('thinking');
@@ -140,7 +145,7 @@ export default function JarvisScreen() {
         return;
       }
       setIntent(result.intent);
-      if (result.intent.confidence >= VOICE_AUTO_SAVE_CONFIDENCE) {
+      if (mayAutoSave && result.intent.confidence >= VOICE_AUTO_SAVE_CONFIDENCE) {
         await save(result.intent, text);
       } else {
         setPhase('confirm');
@@ -155,7 +160,9 @@ export default function JarvisScreen() {
 
   // Start listening (or parse the provided utterance) when the sheet opens.
   useEffect(() => {
-    if (params.utterance) void handleTranscript(params.utterance);
+    clearHandedOver();
+    const phrase = ownCommand ?? params.utterance;
+    if (phrase) void handleTranscript(phrase, ownCommand !== null);
     else {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
       void capture.start({ locale: language.speechLocale });
@@ -164,7 +171,7 @@ export default function JarvisScreen() {
       if (closeTimer.current) clearTimeout(closeTimer.current);
       stopSpeaking();
       // Saved (idempotently) or dismissed: either way the Siri request is handled.
-      completeAppIntent(params.invocationId);
+      completeAppIntent(invocationId);
     };
     // Run once on open.
     // eslint-disable-next-line react-hooks/exhaustive-deps

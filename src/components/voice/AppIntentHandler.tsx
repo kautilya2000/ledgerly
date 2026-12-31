@@ -1,6 +1,9 @@
 import * as AppIntents from 'expo-app-intents';
+import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useRef } from 'react';
+
+import { handToJarvis } from '@/domain/spokenCommand';
 
 /** Requests older than this are discarded instead of popping Jarvis open unexpectedly. */
 const STALE_AFTER_MS = 30 * 60 * 1000;
@@ -38,10 +41,10 @@ export function AppIntentHandler() {
           }
           routed.current.add(invocation.id);
           // Make the type explicit for the parser ("income …" / "expense …").
-          router.push({
-            pathname: '/jarvis',
-            params: { utterance: `${kind === 'credit' ? 'income' : 'expense'} ${phrase.trim()}`, invocationId: invocation.id },
-          });
+          const utterance = `${kind === 'credit' ? 'income' : 'expense'} ${phrase.trim()}`;
+          const handoverId = Crypto.randomUUID();
+          handToJarvis(handoverId, utterance);
+          router.push({ pathname: '/jarvis', params: { utterance, handoverId, invocationId: invocation.id } });
           // One Jarvis sheet at a time; the rest are handled on the next snapshot.
           return;
         }

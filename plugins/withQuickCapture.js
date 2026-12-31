@@ -65,10 +65,9 @@ const withManifest = (config) =>
       'intent-filter': [
         {
           action: [{ $: { 'android:name': 'android.intent.action.VIEW' } }],
-          category: [
-            { $: { 'android:name': 'android.intent.category.DEFAULT' } },
-            { $: { 'android:name': 'android.intent.category.BROWSABLE' } },
-          ],
+          // Not BROWSABLE: only the home screen opens this, so a website can't put
+          // the listening card over whatever you're doing.
+          category: [{ $: { 'android:name': 'android.intent.category.DEFAULT' } }],
           data: [{ $: { 'android:scheme': SCHEME } }],
         },
       ],

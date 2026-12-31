@@ -1,8 +1,10 @@
+import * as Crypto from 'expo-crypto';
 import { router, usePathname } from 'expo-router';
 import { useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { handToJarvis } from '@/domain/spokenCommand';
 import { findWakePhrase } from '@/domain/voiceParser';
 import {
   abortRecognition,
@@ -94,7 +96,10 @@ export function useWakeWord(): { listening: boolean } {
     releaseRecognizer(OWNER);
     setListening(false);
     const utterance = command.trim();
-    router.push(utterance ? { pathname: '/jarvis', params: { utterance } } : '/jarvis');
+    if (!utterance) return router.push('/jarvis');
+    const handoverId = Crypto.randomUUID();
+    handToJarvis(handoverId, utterance);
+    router.push({ pathname: '/jarvis', params: { utterance, handoverId } });
   }, []);
 
   useEffect(() => {

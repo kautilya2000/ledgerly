@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 
 import { resolveCategoryVisual } from '@/domain/categoryEngine';
 import { amountForScope } from '@/domain/currency';
+import { safeFileName } from '@/domain/safeValues';
 import { statementMatchesLedger, totalsFromSummary } from '@/domain/statementSummary';
 import {
   buildStatementHtml,
@@ -47,7 +48,17 @@ function reportsDirectory(): Directory {
 }
 
 export function localStatementFile(fileName: string): File {
-  return new File(reportsDirectory(), fileName);
+  return new File(reportsDirectory(), safeFileName(fileName));
+}
+
+/**
+ * Delete the PDFs saved on this phone. Used on sign-out: file names don't say
+ * whose statement it is, so the next person to sign in could be shown this
+ * account's. They're rebuilt from the ledger when opened again.
+ */
+export function clearLocalStatements(): void {
+  const dir = new Directory(Paths.document, 'statements');
+  if (dir.exists) dir.delete();
 }
 
 export function reportLabel(

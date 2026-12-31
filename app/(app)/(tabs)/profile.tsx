@@ -151,6 +151,8 @@ export default function ProfileScreen() {
 
   const toggleBiometrics = async (next: boolean) => {
     if (!next) {
+      // Someone holding the unlocked phone shouldn't be able to switch the lock off.
+      if (biometrics?.available && !(await authenticate(`Turn off ${biometrics.label} lock`))) return;
       setBiometricEnabled(false);
       return;
     }

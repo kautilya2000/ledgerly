@@ -8,10 +8,11 @@ import type { Session } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 
+import { parseAuthLink } from '@/domain/authLink';
 import { env } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
 
-import { AppError, toAppError } from './errors';
+import { AppError, authLinkError, toAppError } from './errors';
 
 /**
  * Deep link Supabase sends users back to after email confirmation and
@@ -94,36 +95,16 @@ export async function updatePassword(newPassword: string): Promise<void> {
 }
 
 /**
- * Handle ledgerly://auth/callback?code=… (PKCE) or #access_token=… (implicit)
- * from a confirmation / reset email. Returns the session it established.
+ * Handle ledgerly://auth/callback?code=… from a confirmation / reset email.
+ * Returns the session it established (see domain/authLink.ts for what's refused).
  */
 export async function completeAuthFromUrl(url: string): Promise<Session | null> {
-  const parsed = new URL(url);
-  const hash = new URLSearchParams(parsed.hash.replace(/^#/, ''));
-  const query = parsed.searchParams;
-
-  const errorDescription = query.get('error_description') ?? hash.get('error_description');
-  if (errorDescription) {
-    const code = query.get('error_code') ?? hash.get('error_code') ?? 'auth_link_error';
-    throw new AppError(code, decodeURIComponent(errorDescription.replace(/\+/g, ' ')));
-  }
-
-  const code = query.get('code');
-  if (code) {
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) throw toAppError(error);
-    return data.session;
-  }
-
-  const accessToken = hash.get('access_token');
-  const refreshToken = hash.get('refresh_token');
-  if (accessToken && refreshToken) {
-    const { data, error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
-    if (error) throw toAppError(error);
-    return data.session;
-  }
-
-  return null;
+  const link = parseAuthLink(url);
+  if (link.kind === 'error') throw authLinkError(link.errorCode);
+  if (link.kind === 'none') return null;
+  const { data, error } = await supabase.auth.exchangeCodeForSession(link.code);
+  if (error) throw toAppError(error);
+  return data.session;
 }
 
 // ---------------------------------------------------------------------------

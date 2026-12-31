@@ -50,6 +50,7 @@ exception when duplicate_object then null; end $$;
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.updated_at := now();
@@ -64,16 +65,29 @@ create or replace function public.generate_invite_code()
 returns text
 language plpgsql
 volatile
+set search_path = public
 as $$
 declare
   -- No 0/O/1/I/L so codes are easy to read aloud and type.
   alphabet constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   code text;
+  bytes bytea;
+  b int;
 begin
   loop
     code := '';
-    for i in 1..8 loop
-      code := code || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1);
+    -- Random bytes from gen_random_uuid() (cryptographically strong; random()
+    -- is predictable). Not pgcrypto's gen_random_bytes(): Supabase keeps that
+    -- in the `extensions` schema, outside this function's search_path.
+    while length(code) < 8 loop
+      bytes := decode(replace(gen_random_uuid()::text, '-', ''), 'hex');
+      for i in 0..15 loop
+        continue when i in (6, 8); -- fixed UUID version / variant bits
+        b := get_byte(bytes, i);
+        continue when b >= 248;    -- 8 × 31: keeps every letter equally likely
+        code := code || substr(alphabet, 1 + b % 31, 1);
+        exit when length(code) = 8;
+      end loop;
     end loop;
     exit when not exists (select 1 from public.households h where h.invite_code = code);
   end loop;
@@ -118,6 +132,12 @@ create table if not exists public.profiles (
 -- For projects created before multi-currency support.
 alter table public.profiles add column if not exists country char(2) check (country ~ '^[A-Z]{2}$');
 
+-- Size limits (photos are stored inline, about 15 KB). NOT VALID: applies to
+-- new changes without failing on rows that already exist.
+alter table public.profiles drop constraint if exists profiles_size_chk;
+alter table public.profiles add constraint profiles_size_chk
+  check (char_length(full_name) <= 200 and char_length(avatar_url) <= 200000) not valid;
+
 drop trigger if exists profiles_updated_at on public.profiles;
 create trigger profiles_updated_at
   before update on public.profiles
@@ -135,8 +155,9 @@ begin
   values (
     new.id,
     new.email,
-    coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name'),
-    coalesce(new.raw_user_meta_data ->> 'avatar_url', new.raw_user_meta_data ->> 'picture')
+    -- Trimmed to profiles_size_chk, so an odd name can't block sign-up.
+    left(coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name'), 200),
+    left(coalesce(new.raw_user_meta_data ->> 'avatar_url', new.raw_user_meta_data ->> 'picture'), 2000)
   )
   on conflict (id) do nothing;
   return new;
@@ -333,15 +354,16 @@ begin
   if not found then
     raise exception 'Unknown category %', new.category_id using errcode = '23503';
   end if;
-  if c.type <> new.type then
-    raise exception 'Category "%" is for % transactions, not %', c.name, c.type, new.type
-      using errcode = '23514';
-  end if;
+  -- Checked first, and without the name: it may be someone else's private category.
   if not c.is_system
      and c.user_id is distinct from new.user_id
      and (c.household_id is null or c.household_id is distinct from new.household_id) then
-    raise exception 'Category "%" is not available for this transaction', c.name
+    raise exception 'That category is not available for this transaction'
       using errcode = '42501';
+  end if;
+  if c.type <> new.type then
+    raise exception 'Category "%" is for % transactions, not %', c.name, c.type, new.type
+      using errcode = '23514';
   end if;
   return new;
 end;
@@ -422,6 +444,12 @@ create table if not exists public.monthly_reports (
     or (scope = 'household' and household_id is not null)
   )
 );
+
+-- The app opens and deletes statements by this name in its own folder, so it
+-- must be a plain file name (never a path). NOT VALID: see profiles_size_chk.
+alter table public.monthly_reports drop constraint if exists monthly_reports_file_name_chk;
+alter table public.monthly_reports add constraint monthly_reports_file_name_chk
+  check (file_name ~ '^[A-Za-z0-9][A-Za-z0-9._-]*$' and char_length(file_name) <= 200) not valid;
 
 -- One auto-generated statement per user, scope and month (custom ranges are unlimited).
 create unique index if not exists monthly_reports_auto_uq
@@ -528,7 +556,12 @@ begin
 end;
 $$;
 
--- Owner/admin removes a member (cannot remove an owner).
+-- Owner/admin removes a member (cannot remove an owner). The invite code
+-- changes too: the removed person has seen it and could walk back in.
+--
+-- Role checks here use coalesce(…, false): household_role_of() is NULL for
+-- someone outside the household, and `NULL not in (…)` is NULL, not true, so
+-- a plain `if role not in (…)` would let outsiders through.
 create or replace function public.remove_household_member(p_household_id uuid, p_user_id uuid)
 returns void
 language plpgsql
@@ -536,7 +569,7 @@ security definer
 set search_path = public
 as $$
 begin
-  if public.household_role_of(p_household_id) not in ('owner', 'admin') then
+  if not coalesce(public.household_role_of(p_household_id) in ('owner', 'admin'), false) then
     raise exception 'Only owners and admins can remove members' using errcode = '42501';
   end if;
   if p_user_id = auth.uid() then
@@ -545,9 +578,14 @@ begin
 
   delete from public.household_members
   where household_id = p_household_id and user_id = p_user_id and role <> 'owner';
+  if not found then
+    raise exception 'That person can’t be removed' using errcode = 'P0001';
+  end if;
 
   update public.profiles set active_household_id = null
   where id = p_user_id and active_household_id = p_household_id;
+  update public.households set invite_code = public.generate_invite_code()
+  where id = p_household_id;
 end;
 $$;
 
@@ -564,6 +602,12 @@ begin
   if public.household_role_of(p_household_id) is distinct from 'owner' then
     raise exception 'Only owners can change roles' using errcode = '42501';
   end if;
+  if p_role <> 'owner' and not exists (
+    select 1 from public.household_members
+    where household_id = p_household_id and role = 'owner' and user_id <> p_user_id
+  ) then
+    raise exception 'A household needs an owner. Make someone else an owner first' using errcode = 'P0001';
+  end if;
   update public.household_members set role = p_role
   where household_id = p_household_id and user_id = p_user_id;
 end;
@@ -579,7 +623,7 @@ as $$
 declare
   new_code text;
 begin
-  if public.household_role_of(p_household_id) not in ('owner', 'admin') then
+  if not coalesce(public.household_role_of(p_household_id) in ('owner', 'admin'), false) then
     raise exception 'Only owners and admins can rotate the invite code' using errcode = '42501';
   end if;
   new_code := public.generate_invite_code();
@@ -703,7 +747,7 @@ set search_path = public
 as $$
   with months as (
     select generate_series(
-      date_trunc('month', current_date) - make_interval(months => greatest(p_months, 1) - 1),
+      date_trunc('month', current_date) - make_interval(months => least(greatest(p_months, 1), 120) - 1),
       date_trunc('month', current_date),
       interval '1 month'
     )::date as month
@@ -772,7 +816,7 @@ as $$
   where merchant_key <> ''
   group by merchant_key
   order by sum(amount) desc
-  limit greatest(p_limit, 1);
+  limit least(greatest(p_limit, 1), 100);
 $$;
 
 -- =============================================================================
@@ -921,7 +965,10 @@ drop policy if exists monthly_reports_update on public.monthly_reports;
 create policy monthly_reports_update on public.monthly_reports
   for update to authenticated
   using (user_id = auth.uid())
-  with check (user_id = auth.uid());
+  with check (
+    user_id = auth.uid()
+    and (household_id is null or public.is_household_member(household_id))
+  );
 
 drop policy if exists monthly_reports_delete on public.monthly_reports;
 create policy monthly_reports_delete on public.monthly_reports
@@ -955,6 +1002,22 @@ grant execute on function public.get_top_merchants(date, date, uuid, int)       
 
 -- Internal helpers are not part of the public API.
 revoke execute on function public.generate_invite_code() from public, anon, authenticated;
+
+-- Used by the RLS policies, which only apply to signed-in users.
+revoke execute on function public.is_household_member(uuid)   from public, anon;
+revoke execute on function public.household_role_of(uuid)     from public, anon;
+revoke execute on function public.shares_household_with(uuid) from public, anon;
+grant execute on function public.is_household_member(uuid)    to authenticated;
+grant execute on function public.household_role_of(uuid)      to authenticated;
+grant execute on function public.shares_household_with(uuid)  to authenticated;
+
+-- RLS decides which rows can be updated; these decide which columns. Email,
+-- invite code, creator and currency are only changed by the functions above.
+revoke update on public.profiles   from anon, authenticated;
+revoke update on public.households from anon, authenticated;
+grant update (full_name, avatar_url, currency, country, active_household_id, monthly_report_enabled)
+  on public.profiles to authenticated;
+grant update (name) on public.households to authenticated;
 
 -- =============================================================================
 -- Realtime: push ledger changes to open dashboards
