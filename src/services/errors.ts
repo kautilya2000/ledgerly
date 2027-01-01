@@ -1,4 +1,4 @@
-import { isAuthApiError, isAuthError } from '@supabase/supabase-js';
+import { isAuthApiError, isAuthError, isAuthRetryableFetchError } from '@supabase/supabase-js';
 
 /** Error shown to the user. `message` is always safe to display. */
 export class AppError extends Error {
@@ -54,9 +54,30 @@ function isPostgrestError(error: unknown): error is PostgrestLikeError {
   return typeof error === 'object' && error !== null && 'code' in error && 'message' in error && 'details' in error;
 }
 
+/** How a failed request reads: Expo's fetch (used on phones), React Native's own, then browsers. */
+const CONNECTION_FAILURE =
+  /^(\w*Error: )?(fetch failed|network request (failed|timed out)|failed to fetch|load failed|networkerror when)/i;
+
+/**
+ * True when no answer came back at all. Sign-in reports that as a retryable
+ * error with status 0; the database as an error object with an empty code and
+ * the fetch error's text; a plain request throws the fetch error itself.
+ */
+function isConnectionFailure(error: unknown): boolean {
+  if (isAuthRetryableFetchError(error)) return error.status === 0;
+  if (typeof error !== 'object' || error === null) return false;
+  const { code, message } = error as { code?: unknown; message?: unknown };
+  return !code && typeof message === 'string' && CONNECTION_FAILURE.test(message);
+}
+
 /** Normalize anything thrown by Supabase, Google Sign-In or fetch into an AppError. */
 export function toAppError(error: unknown, fallback = 'Something went wrong. Please try again.'): AppError {
   if (error instanceof AppError) return error;
+
+  // First: the checks below also match these, and would show a general or technical message.
+  if (isConnectionFailure(error)) {
+    return new AppError('network', 'You appear to be offline. Check your connection and try again.', { cause: error });
+  }
 
   if (isAuthApiError(error) || isAuthError(error)) {
     const code = (error as { code?: string }).code ?? 'auth_error';
@@ -68,10 +89,6 @@ export function toAppError(error: unknown, fallback = 'Something went wrong. Ple
     // P0001 is a plain RAISE EXCEPTION from our functions: its message is written for users.
     const message = code === 'P0001' ? error.message : (DB_MESSAGES[code] ?? fallback);
     return new AppError(code, message ?? fallback, { cause: error });
-  }
-
-  if (error instanceof TypeError && /network|fetch/i.test(error.message)) {
-    return new AppError('network', 'You appear to be offline. Check your connection and try again.', { cause: error });
   }
 
   return new AppError('unknown', fallback, { cause: error });

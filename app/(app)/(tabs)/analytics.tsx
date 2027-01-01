@@ -51,6 +51,15 @@ function MonthSwitcher({ label, onPrev, onNext, nextDisabled }: { label: string;
   );
 }
 
+/** In place of a total that hasn’t loaded: a zero would read as a real amount. */
+function UnknownFigure() {
+  return (
+    <Text variant="bodyMoney" color="textTertiary" accessibilityLabel="Not loaded">
+      —
+    </Text>
+  );
+}
+
 export default function AnalyticsScreen() {
   const { colors } = useTheme();
   const bottomInset = useTabBarInset();
@@ -79,6 +88,8 @@ export default function AnalyticsScreen() {
   );
   const active = rows.find((r) => r.slug === activeSlug) ?? null;
   const spent = summary?.totalDebit ?? 0;
+  /** Under a card with nothing in it: only call a month empty once its figures are in. */
+  const emptyText = (noEntries: string) => (summary ? noEntries : loading ? 'Loading…' : 'Couldn’t load this month. Pull down to try again.');
 
   const changeMonth = (delta: number) => {
     setActiveSlug(null);
@@ -104,23 +115,27 @@ export default function AnalyticsScreen() {
         {/* Month totals */}
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
           {[
-            { label: 'Income', value: summary?.totalCredit ?? 0, type: 'credit' as const },
-            { label: 'Spent', value: summary?.totalDebit ?? 0, type: 'debit' as const },
+            { label: 'Income', value: summary?.totalCredit, type: 'credit' as const },
+            { label: 'Spent', value: summary?.totalDebit, type: 'debit' as const },
           ].map((t) => (
             <Card key={t.label} padding="md" style={{ flex: 1 }}>
               <Text variant="caption" color="textSecondary">
                 {t.label}
               </Text>
-              <Money amount={t.value} currency={currency} type={t.type} size="body" compact={t.value >= 100_000} />
+              {t.value === undefined ? <UnknownFigure /> : <Money amount={t.value} currency={currency} type={t.type} size="body" compact={t.value >= 100_000} />}
             </Card>
           ))}
           <Card padding="md" style={{ flex: 1 }}>
             <Text variant="caption" color="textSecondary">
               Saved
             </Text>
-            <Text variant="bodyMoney" color={(summary?.savingsRate ?? 0) >= 0 ? 'credit' : 'debit'}>
-              {(summary?.savingsRate ?? 0).toFixed(1)}%
-            </Text>
+            {summary ? (
+              <Text variant="bodyMoney" color={summary.savingsRate >= 0 ? 'credit' : 'debit'}>
+                {summary.savingsRate.toFixed(1)}%
+              </Text>
+            ) : (
+              <UnknownFigure />
+            )}
           </Card>
         </View>
 
@@ -130,7 +145,7 @@ export default function AnalyticsScreen() {
             <Text variant="h3">Spending by category</Text>
             {rows.length === 0 ? (
               <Text variant="callout" color="textSecondary" align="center" style={{ paddingVertical: spacing.xl }}>
-                {loading ? 'Loading…' : 'No expenses this month.'}
+                {emptyText('No expenses this month.')}
               </Text>
             ) : (
               <>
@@ -225,7 +240,7 @@ export default function AnalyticsScreen() {
           </View>
           {topMerchants.length === 0 ? (
             <Text variant="callout" color="textSecondary" align="center" style={{ padding: spacing.xl }}>
-              {loading ? 'Loading…' : 'No merchant spending this month.'}
+              {emptyText('No merchant spending this month.')}
             </Text>
           ) : (
             topMerchants.map((m, i) => (
