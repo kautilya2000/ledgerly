@@ -70,13 +70,28 @@ function isConnectionFailure(error: unknown): boolean {
   return !code && typeof message === 'string' && CONNECTION_FAILURE.test(message);
 }
 
+/**
+ * True when the sign-in server answered, but with a fault of its own: an error
+ * status (Supabase uses 540 for a paused project and 402 for a restricted one),
+ * or a reply that isn't JSON, which comes without its status.
+ */
+function isAuthServerTrouble(error: unknown): boolean {
+  if (!isAuthError(error)) return false;
+  const status = error.status ?? 0;
+  return status >= 500 || status === 402 || error.name === 'AuthUnknownError';
+}
+
 /** Normalize anything thrown by Supabase, Google Sign-In or fetch into an AppError. */
 export function toAppError(error: unknown, fallback = 'Something went wrong. Please try again.'): AppError {
   if (error instanceof AppError) return error;
 
-  // First: the checks below also match these, and would show a general or technical message.
+  // These two first: the checks below also match them, and would show a general or technical message.
   if (isConnectionFailure(error)) {
     return new AppError('network', 'You appear to be offline. Check your connection and try again.', { cause: error });
+  }
+
+  if (isAuthServerTrouble(error)) {
+    return new AppError('server', 'The server is having a problem. Please try again later.', { cause: error });
   }
 
   if (isAuthApiError(error) || isAuthError(error)) {
